@@ -113,14 +113,31 @@ def lead(a, b):
 
 
 class Part:
-    def __init__(self, name, legs, body, since=None):
-        self.name, self.legs, self.body, self.since = name, legs, body, since
+    def __init__(self, name, legs, body, since=None, drive=None):
+        self.name, self.legs, self.body, self.since, self.drive = name, legs, body, since, drive
 
     def rows(self):
         return {r for r, _ in self.legs}
 
-    def svg(self):
-        return self.body + "".join(leg_dot(l) for l in self.legs)
+    def svg(self, light=None):
+        """light: for an LED, (levels 0..1 or colours, seconds for one loop, smooth?). None leaves it dark."""
+        body = self.body
+        if "%LIT%" in body:
+            values, dur, smooth = light or ([0], STEP, False)
+            for token, scale in (("%GLOW%", 0.38), ("%LIT%", 1.0)):
+                if isinstance(values[0], str):          # colours: the LED itself changes colour
+                    anim = fade("fill", values, dur, smooth) + '<set attributeName="opacity" to="%s"/>' % n(scale)
+                elif len(set(values)) == 1:
+                    anim = '<set attributeName="opacity" to="%s"/>' % n(values[0] * scale)
+                else:
+                    anim = fade("opacity", [n(round(v * scale, 3)) for v in values], dur, smooth)
+                body = body.replace(token, anim)
+        return body + "".join(leg_dot(l) for l in self.legs)
+
+
+def fade(attr, values, dur, smooth):
+    return '<animate attributeName="%s" dur="%ss" repeatCount="indefinite"%s values="%s"/>' % (
+        attr, n(dur), "" if smooth else ' calcMode="discrete"', ";".join(values))
 
 
 def axial(a, b, length, inner):
@@ -157,19 +174,23 @@ def diode(anode, cathode):
 SWEEP = 6      # seconds for the pot to go from one end to the other and back
 
 LED_FILL = {"red": "#ff3b30", "yellow": "#ffd21f", "green": "#2fe05a"}
+LED_OFF = {"red": "#5a1f1c", "yellow": "#5a4c14", "green": "#17502a"}      # the same LED with nothing through it
 
 
-def led(anode, cathode, colour="red", label="LED"):
+def led(anode, cathode, colour="red", label="LED", drive=None):
     (ax, ay), (bx, by) = pt(anode), pt(cathode)
     mx = (ax + bx) / 2
-    body = ('<circle cx="%s" cy="%s" r="12.5" fill="%s" fill-opacity="0.9" stroke="#ffffff" stroke-opacity="0.55"/>' % (n(mx), n(ay), LED_FILL[colour])
+    lit = LED_FILL[colour]
+    body = ('<circle cx="%s" cy="%s" r="21" fill="%s" opacity="0">%%GLOW%%</circle>' % (n(mx), n(ay), lit)
+            + '<circle cx="%s" cy="%s" r="12.5" fill="%s" stroke="#ffffff" stroke-opacity="0.45"/>' % (n(mx), n(ay), LED_OFF[colour])
+            + '<circle cx="%s" cy="%s" r="12.5" fill="%s" opacity="0">%%LIT%%</circle>' % (n(mx), n(ay), lit)
             + tag(ax, ay - 16, "+", "middle") + tag(mx + 17, ay + 3, label))
-    return Part(label, [anode, cathode], body)
+    return Part(label, [anode, cathode], body, drive=drive)
 
 
 def led_circuit(row, colour="red", label="LED"):
     """The LED and its resistor: resistor row -> row+1, LED + in row+1, - in row+2."""
-    return [resistor((row, 0), (row + 1, 4), "330Ω"), led((row + 1, 1), (row + 2, 1), colour, label)]
+    return [resistor((row, 0), (row + 1, 4), "330Ω"), led((row + 1, 1), (row + 2, 1), colour, label, drive=row)]
 
 
 def tact(a, b, since):
@@ -236,10 +257,12 @@ def rgb_led(row):
     """4 legs in a line: red, common (the long one), green, blue."""
     legs = [(row + i, 1) for i in range(4)]
     x, y = (cx(row + 1) + cx(row + 2)) / 2, cy(row, 1)
-    body = lead(pt(legs[0]), pt(legs[3])) + '<circle cx="%s" cy="%s" r="20" fill="#f4f6fa" fill-opacity="0.88" stroke="#cfd6e0"/>' % (n(x), n(y))
+    body = (lead(pt(legs[0]), pt(legs[3])) + '<circle cx="%s" cy="%s" r="29" fill="#ff3b30" opacity="0">%%GLOW%%</circle>' % (n(x), n(y))
+            + '<circle cx="%s" cy="%s" r="20" fill="#3a3d44" stroke="#cfd6e0"/>' % (n(x), n(y))
+            + '<circle cx="%s" cy="%s" r="20" fill="#ff3b30" opacity="0">%%LIT%%</circle>' % (n(x), n(y)))
     for leg, s, c in zip(legs, "R-GB", ("#ff6b62", "#eceff3", "#4be07a", "#6aa8ff")):
         body += text(cx(leg[0]), cy(leg[0], 3) + 3.5, s, c, 10, "middle", "bold")
-    return Part("RGB LED", legs, body + tag(x + 26, y - 14, "RGB LED"))
+    return Part("RGB LED", legs, body + tag(x + 26, y - 14, "RGB LED"), drive=0)
 
 
 # --- the page ---------------------------------------------------------------
@@ -362,7 +385,15 @@ def draw(num, proj, parts):
             if r == 1 or r % 5 == 0:
                 o.append(text(X0 + (r - 1) * CW + 2, label_y, str(row)))
     o.append('<line x1="10" y1="202" x2="%d" y2="202" stroke="#3c4046" stroke-width="2"/>' % (W - 10))
-    o.extend(p.svg() for p in parts)
+    for p in parts:
+        light = None
+        if p.drive is not None:
+            if num in LED_SHOWS:                    # PWM: the row does not show the duty, the script's own timing does
+                light = LED_SHOWS[num]
+            elif p.drive in rows:                   # on while its GPIO's row is red (HIGH), as captured
+                frames = cap["rows"][str(p.drive)]
+                light = ([1.0 if sum(int(c[0:2], 16) > int(c[2:4], 16) for c in f) >= 3 else 0.0 for f in frames], len(frames) * STEP, False)
+        o.append(p.svg(light))
 
     # what gets connected, in the order the script connects it; the swatch is that row's own colour
     x, y, seen = X0 + 4, 424, {}
@@ -381,11 +412,20 @@ def draw(num, proj, parts):
     open(os.path.join(HERE, proj["file"]), "w", encoding="utf-8").write("\n".join(o))
 
 
+# How bright the LED is where PWM decides it (the row's own colour does not show a duty cycle):
+# a list of levels, or of colours for the RGB LED, the seconds one loop takes, and whether it glides.
+_tri = [k / 10 for k in range(11)]
+LED_SHOWS = {3: (_tri + _tri[-2:0:-1], 2.0, True),                                   # the fade: up and back down in 2 s
+             8: None,                                                                 # follows the pot: filled in below
+             12: (["#ff3b30", "#2fe05a", "#3d7bff", "#ff3b30"], 6.0, True)}           # red to green to blue and round again
+
+
 # What the ADC row is drawn at where a part decides it (volts; a list is one loop of a sweep).
 _up = [3.3 * k / 12 for k in range(13)]
 ADC_SHOWS = {5: _up + _up[-2:0:-1], 8: _up + _up[-2:0:-1], 10: _up + _up[-2:0:-1],   # the pot, end to end and back
              13: [1.65],                                                              # a 10k thermistor at room temperature
              15: [0.55]}                                                              # a silicon diode's drop
+LED_SHOWS[8] = ([v / 3.3 for v in ADC_SHOWS[8]], SWEEP, True)                        # the LED dims with the same sweep as the knob
 
 
 def main():

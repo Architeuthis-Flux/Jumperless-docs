@@ -10,7 +10,7 @@ Run the scripts from [JumperIDE](https://ide.jumperless.org/) or from the MicroP
 
 In the `Probe` tabs every step is 2 or 3 taps in `Connect` mode. The `GPIO` and `ADC` pads are the ones next to the logo, and the `+` and `-` pads are at the ends of the rails (see [Connecting rows](01-getting-started.md#connecting-rows) and [Special functions](01-getting-started.md#special-functions) in Getting Started).
 
-Either way you're changing what's connected, so switch to a `slot` you aren't using first (`click` > `Slots` > `Load`, or `<` in the terminal). The `MicroPython` scripts start with `nodes_clear()`, which clears whatever you had connected, and in the `Probe` tabs clearing is the first step.
+The `MicroPython` scripts start with `nodes_clear()`, which clears whatever you had connected. In the `Probe` tabs you take the last project's connections off yourself first: click `Remove` on the probe and tap each row you want disconnected, then click `Remove` again to leave ([Removing rows](01-getting-started.md#removing-rows) has pictures). `x` in the terminal clears everything at once.
 
 The ones that print something also put it on the [OLED](04-oled.md) with `oled_print()`, which does nothing if you don't have one.
 
@@ -39,7 +39,7 @@ Physical setup:
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
     4. Tap `row 12`, then a rail's `-` pad.
@@ -98,7 +98,7 @@ Physical setup:
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
     4. Tap `row 12`, then a rail's `-` pad.
@@ -160,7 +160,7 @@ Physical setup: leave the LED and resistor in `row 10`, `11` and `12`.
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
     4. Tap `row 12`, then a rail's `-` pad.
@@ -231,7 +231,7 @@ Physical setup:
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
     4. Tap the `GPIO` pad, then the right side of the `2` (output), then `row 15`.
@@ -307,7 +307,7 @@ The usual pots have their legs 2 rows apart, which is why it skips `row 41` and 
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the top rail's `+` pad, then `row 40`.
     4. Tap the `ADC` pad, then the `0`, then `row 42`.
@@ -371,7 +371,7 @@ Physical setup:
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
     4. Tap `row 12`, then a rail's `-` pad.
@@ -440,7 +440,7 @@ Physical setup: put it across the middle gap, with one leg in `row 25` and the o
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 25`.
     4. Tap `row 55`, then a rail's `-` pad.
@@ -494,7 +494,7 @@ Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and put t
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
     4. Tap `row 12`, then a rail's `-` pad.
@@ -557,7 +557,7 @@ The LED should follow the knob from off to full brightness. The `min()` and `max
 
     === "Probe"
 
-        1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+        1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
         2. `Click` > `Rails` > `Top`, turn until it says 3.3, and `click`.
         3. Click `Connect` on the probe.
         4. Tap the top rail's `+` pad, then `row 40`.
@@ -593,7 +593,7 @@ Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and the t
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
     4. Tap `row 12`, then a rail's `-` pad.
@@ -669,7 +669,7 @@ Physical setup: leave the piezo in `row 25` and `row 55`, and the pot in `row 40
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 25`.
     4. Tap `row 55`, then a rail's `-` pad.
@@ -741,7 +741,7 @@ Physical setup: leave the LEDs where project 4 put them, red in `row 10`, `11` a
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
     4. Tap the `GPIO` pad, then the right side of the `2` (output), then `row 15`.
@@ -847,7 +847,7 @@ Physical setup:
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 33`.
     4. Tap the `GPIO` pad, then the right side of the `3` (output), then `row 35`.
@@ -934,7 +934,7 @@ Physical setup:
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the top rail's `+` pad, then `row 40`.
     4. Tap the `ADC` pad, then the `0`, then `row 42`.
@@ -1008,7 +1008,7 @@ Physical setup:
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 45`.
     4. Tap the `ADC` pad, then the `0`, then `row 46`.
@@ -1084,7 +1084,7 @@ Physical setup:
 
 === "Probe"
 
-    1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the top rail's `+` pad, then `row 10`.
     4. Tap the `ADC` pad, then the `0`, then `row 11`.
