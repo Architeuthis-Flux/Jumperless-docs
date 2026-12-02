@@ -4,6 +4,8 @@ These are tiny beginner projects for a Jumperless V5. They use the onboard Micro
 
 Run the scripts below from [JumperIDE](https://ide.jumperless.org/) or from the MicroPython REPL ([Running an example](08.5-examples.md#running-an-example) has how to connect). They all loop forever, so press `Run` again to stop one, or `Ctrl+Q` if you're in the terminal.
 
+The ones that print something also put it on the [OLED](04-oled.md) with `oled_print()`, which does nothing if you don't have one.
+
 Each script starts with `nodes_clear()`, which clears whatever you had connected, so switch to a `slot` you aren't using first (`click` > `Slots` > `Load`, or `<` in the terminal).
 
 The row numbers here are just examples. If you put a part somewhere else, change the matching row numbers in the script. Rows 1 to 30 are the top half of the breadboard and 31 to 60 are the bottom half, so `row 30` and `row 31` are at opposite corners, and `row 25` and `row 55` are straight across the middle gap from each other.
@@ -154,7 +156,9 @@ connect(GND, 42)
 
 while True:
     voltage = adc_get(0)
-    print("pot = " + str(round(voltage, 3)) + "V")
+    text = "pot = " + str(round(voltage, 3)) + "V"
+    print(text)
+    oled_print(text)
     time.sleep(0.25)
 ```
 
@@ -187,7 +191,9 @@ gpio_set_dir(1, True)
 while True:
     voltage = adc_get(0)
     gpio_set(1, voltage < 1.5)
-    print("light sensor = " + str(round(voltage, 3)) + "V")
+    text = "light = " + str(round(voltage, 3)) + "V"
+    print(text)
+    oled_print(text)
     time.sleep(0.1)
 ```
 
@@ -217,6 +223,147 @@ finally:
 ```
 
 It should beep once a second. That's the same spot the stylophone in the [Examples](08.5-examples.md#interactive) uses, so you can go straight to playing notes with the probe.
+
+## 8. Dim an LED with the Pot
+
+Parts: the LED and resistor from project 1, and the pot from project 5.
+
+Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and put the pot back in `row 40`, `41` and `42`.
+
+```jython
+import time
+
+nodes_clear()
+dac_set(TOP_RAIL, 3.3)
+
+connect(GPIO_1, 10)
+connect(GND, 12)
+connect(TOP_RAIL, 40)
+connect(ADC0, 41)
+connect(GND, 42)
+
+pwm(1, 1000, 0)
+
+try:
+    while True:
+        level = min(max(adc_get(0) / 3.3, 0), 1)
+        pwm_set_duty_cycle(1, level)
+        text = "brightness = " + str(round(level * 100)) + "%"
+        print(text)
+        oled_print(text)
+        time.sleep(0.1)
+finally:
+    pwm_stop(1)
+```
+
+The LED should follow the knob from off to full brightness. The `min()` and `max()` are there because a reading can come out slightly under 0V or over 3.3V, and `pwm_set_duty_cycle()` stops the script with a `ValueError` for anything outside 0 to 1.
+
+## 9. Count Button Presses
+
+Parts: the LED and resistor from project 1, and the tact switch from project 2.
+
+Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and the tact switch in `row 28` and `row 30`.
+
+```jython
+import time
+
+nodes_clear()
+connect(GPIO_1, 10)
+connect(GND, 12)
+connect(GPIO_2, 28)
+connect(GND, 30)
+
+gpio_set_dir(1, True)
+gpio_set_dir(2, False)
+gpio_set_pull(2, 1)
+
+count = 0
+was_pressed = False
+
+while True:
+    pressed = gpio_get(2) == LOW
+    if pressed and not was_pressed:
+        count += 1
+        gpio_set(1, count % 2)
+        text = "presses = " + str(count)
+        print(text)
+        oled_print(text)
+    was_pressed = pressed
+    time.sleep(0.02)
+```
+
+Each press should add 1 to the count and flip the LED. `was_pressed` is what makes a long press count once, without it the count would go up every 20ms for as long as you hold the button.
+
+## 10. Change the Pitch with the Pot
+
+Parts: the piezo from project 7 and the pot from project 5.
+
+Physical setup: leave the piezo in `row 25` and `row 55`, and the pot in `row 40`, `41` and `42`.
+
+```jython
+import time
+
+nodes_clear()
+dac_set(TOP_RAIL, 3.3)
+
+connect(GPIO_1, 25)
+connect(GND, 55)
+connect(TOP_RAIL, 40)
+connect(ADC0, 41)
+connect(GND, 42)
+
+try:
+    while True:
+        level = min(max(adc_get(0) / 3.3, 0), 1)
+        frequency = round(200 + level * 1800)
+        pwm(1, frequency, 0.5)
+        text = str(frequency) + "Hz"
+        print(text)
+        oled_print(text)
+        time.sleep(0.1)
+finally:
+    pwm_stop(1)
+```
+
+Turning the knob should sweep the tone from 200Hz to 2kHz. Swap the pot for the photoresistor and 10k resistor from project 6 (same rows) and the pitch follows the light instead.
+
+## 11. Count in Binary
+
+Parts: the 3 LEDs and 3 resistors from project 4.
+
+Physical setup: leave the LEDs where project 4 put them, red in `row 10`, `11` and `12`, yellow in `row 15`, `16` and `17`, green in `row 20`, `21` and `22`.
+
+```jython
+import time
+
+nodes_clear()
+connect(GPIO_1, 10)
+connect(GPIO_2, 15)
+connect(GPIO_3, 20)
+connect(GND, 12)
+connect(GND, 17)
+connect(GND, 22)
+
+for pin in [1, 2, 3]:
+    gpio_set_dir(pin, True)
+
+count = 0
+
+while True:
+    ones = count & 1
+    twos = (count >> 1) & 1
+    fours = (count >> 2) & 1
+    gpio_set(1, ones)
+    gpio_set(2, twos)
+    gpio_set(3, fours)
+    text = str(count) + " = " + str(fours) + str(twos) + str(ones)
+    print(text)
+    oled_print(text)
+    count = (count + 1) % 8
+    time.sleep(1)
+```
+
+The LEDs should count from 0 to 7 in binary, one step a second, with red worth 1, yellow worth 2 and green worth 4. [The counter](05.7-gpio.md#the-counter) on the GPIO page does this from the click wheel with no script, and `GPIO 1` is the lowest bit there too.
 
 ## Where to go next
 
