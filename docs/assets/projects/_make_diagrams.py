@@ -266,7 +266,7 @@ def check_tabs(num, proj):
     kept = [l for l in proj["code"].split("\n") if l.strip() != "nodes_clear()" and not l.strip().startswith("connect(")]
     want = re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip("\n") + "\n"
     assert fenced(proj["probe"]) == want, where + ": the Probe tab's script isn't the MicroPython one minus its wiring"
-    inputs = set(re.findall(r"gpio_set_dir\((\d), False\)", proj["code"]))
+    inputs = set(re.findall(r"gpio_set_dir\((\d), INPUT\)", proj["code"]))
     steps = re.findall(r"^\d+\. (Tap .*)$", proj["probe"], re.M)
     assert steps == [tap_step(node, row, inputs) for node, row in proj["connects"]], where + ": the Probe tab's taps don't match the connect() lines"
     assert "nodes_clear" not in fenced(proj["probe"]) and "1. Clear the last project's connections" in proj["probe"], where + ": the Probe tab has to clear by hand"

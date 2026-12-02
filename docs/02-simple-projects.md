@@ -6,6 +6,8 @@ Each project has its wiring 2 ways, in tabs. `Probe` has you make the connection
 
 Run the scripts from [JumperIDE](https://ide.jumperless.org/) or from the MicroPython REPL ([Running an example](08.5-examples.md#running-an-example) has how to connect). They all loop forever, so press `Run` again to stop one, or `Ctrl+Q` if you're in the terminal.
 
+`time`, `math` and all the Jumperless functions are already imported, so the scripts have no `import` lines.
+
 In the `Probe` tabs every step is 2 or 3 taps in `Connect` mode. The `GPIO` and `ADC` pads are the ones next to the logo, and the `+` and `-` pads are at the ends of the rails (see [Connecting rows](01-getting-started.md#connecting-rows) and [Special functions](01-getting-started.md#special-functions) in Getting Started).
 
 Either way you're changing what's connected, so switch to a `slot` you aren't using first (`click` > `Slots` > `Load`, or `<` in the terminal). The `MicroPython` scripts start with `nodes_clear()`, which clears whatever you had connected, and in the `Probe` tabs clearing is the first step.
@@ -39,31 +41,27 @@ Physical setup:
     Then run this:
 
     ```jython
-    import time
-
-    gpio_set_dir(1, True)
+    gpio_set_dir(1, OUTPUT)
 
     while True:
-        gpio_set(1, True)
+        gpio_set(1, HIGH)
         time.sleep(0.5)
-        gpio_set(1, False)
+        gpio_set(1, LOW)
         time.sleep(0.5)
     ```
 
 === "MicroPython"
 
     ```jython
-    import time
-
     nodes_clear()
     connect(GPIO_1, 10)
     connect(GND, 12)
-    gpio_set_dir(1, True)
+    gpio_set_dir(1, OUTPUT)
 
     while True:
-        gpio_set(1, True)
+        gpio_set(1, HIGH)
         time.sleep(0.5)
-        gpio_set(1, False)
+        gpio_set(1, LOW)
         time.sleep(0.5)
     ```
 
@@ -93,11 +91,9 @@ Physical setup:
     Then run this:
 
     ```jython
-    import time
-
-    gpio_set_dir(1, True)
-    gpio_set_dir(2, False)
-    gpio_set_pull(2, 1)
+    gpio_set_dir(1, OUTPUT)
+    gpio_set_dir(2, INPUT)
+    gpio_set_pull(2, "PULLUP")
 
     while True:
         pressed = gpio_get(2) == LOW
@@ -108,17 +104,15 @@ Physical setup:
 === "MicroPython"
 
     ```jython
-    import time
-
     nodes_clear()
     connect(GPIO_1, 10)
     connect(GND, 12)
     connect(GPIO_2, 28)
     connect(GND, 30)
 
-    gpio_set_dir(1, True)
-    gpio_set_dir(2, False)
-    gpio_set_pull(2, 1)
+    gpio_set_dir(1, OUTPUT)
+    gpio_set_dir(2, INPUT)
+    gpio_set_pull(2, "PULLUP")
 
     while True:
         pressed = gpio_get(2) == LOW
@@ -151,9 +145,7 @@ Physical setup: leave the LED and resistor in `row 10`, `11` and `12`.
     Then run this:
 
     ```jython
-    import time
-
-    gpio_set_dir(1, True)
+    gpio_set_dir(1, OUTPUT)
     pwm(1, 1000, 0)
 
     try:
@@ -171,12 +163,10 @@ Physical setup: leave the LED and resistor in `row 10`, `11` and `12`.
 === "MicroPython"
 
     ```jython
-    import time
-
     nodes_clear()
     connect(GPIO_1, 10)
     connect(GND, 12)
-    gpio_set_dir(1, True)
+    gpio_set_dir(1, OUTPUT)
     pwm(1, 1000, 0)
 
     try:
@@ -220,25 +210,21 @@ Physical setup:
     Then run this:
 
     ```jython
-    import time
-
     for pin in [1, 2, 3]:
-        gpio_set_dir(pin, True)
+        gpio_set_dir(pin, OUTPUT)
 
     while True:
-        gpio_set(1, True);  gpio_set(2, False); gpio_set(3, False)
+        gpio_set(1, HIGH); gpio_set(2, LOW);  gpio_set(3, LOW)
         time.sleep(2)
-        gpio_set(1, False); gpio_set(2, False); gpio_set(3, True)
+        gpio_set(1, LOW);  gpio_set(2, LOW);  gpio_set(3, HIGH)
         time.sleep(2)
-        gpio_set(1, False); gpio_set(2, True);  gpio_set(3, False)
+        gpio_set(1, LOW);  gpio_set(2, HIGH); gpio_set(3, LOW)
         time.sleep(0.5)
     ```
 
 === "MicroPython"
 
     ```jython
-    import time
-
     nodes_clear()
     connect(GPIO_1, 10)
     connect(GPIO_2, 15)
@@ -248,14 +234,14 @@ Physical setup:
     connect(GND, 22)
 
     for pin in [1, 2, 3]:
-        gpio_set_dir(pin, True)
+        gpio_set_dir(pin, OUTPUT)
 
     while True:
-        gpio_set(1, True);  gpio_set(2, False); gpio_set(3, False)
+        gpio_set(1, HIGH); gpio_set(2, LOW);  gpio_set(3, LOW)
         time.sleep(2)
-        gpio_set(1, False); gpio_set(2, False); gpio_set(3, True)
+        gpio_set(1, LOW);  gpio_set(2, LOW);  gpio_set(3, HIGH)
         time.sleep(2)
-        gpio_set(1, False); gpio_set(2, True);  gpio_set(3, False)
+        gpio_set(1, LOW);  gpio_set(2, HIGH); gpio_set(3, LOW)
         time.sleep(0.5)
     ```
 
@@ -287,8 +273,6 @@ The usual pots have their legs 2 rows apart, which is why it skips `row 41` and 
     Then run this:
 
     ```jython
-    import time
-
     dac_set(TOP_RAIL, 3.3)
 
     while True:
@@ -302,8 +286,6 @@ The usual pots have their legs 2 rows apart, which is why it skips `row 41` and 
 === "MicroPython"
 
     ```jython
-    import time
-
     nodes_clear()
     dac_set(TOP_RAIL, 3.3)
     connect(TOP_RAIL, 40)
@@ -346,11 +328,9 @@ Physical setup:
     Then run this:
 
     ```jython
-    import time
-
     dac_set(TOP_RAIL, 3.3)
 
-    gpio_set_dir(1, True)
+    gpio_set_dir(1, OUTPUT)
 
     while True:
         voltage = adc_get(0)
@@ -364,8 +344,6 @@ Physical setup:
 === "MicroPython"
 
     ```jython
-    import time
-
     nodes_clear()
     dac_set(TOP_RAIL, 3.3)
 
@@ -375,7 +353,7 @@ Physical setup:
     connect(ADC0, 42)
     connect(GND, 44)
 
-    gpio_set_dir(1, True)
+    gpio_set_dir(1, OUTPUT)
 
     while True:
         voltage = adc_get(0)
@@ -407,8 +385,6 @@ Physical setup: put it across the middle gap, with one leg in `row 25` and the o
     Then run this:
 
     ```jython
-    import time
-
     try:
         while True:
             pwm(1, 2000, 0.5)
@@ -422,8 +398,6 @@ Physical setup: put it across the middle gap, with one leg in `row 25` and the o
 === "MicroPython"
 
     ```jython
-    import time
-
     nodes_clear()
     connect(GPIO_1, 25)
     connect(GND, 55)
@@ -462,8 +436,6 @@ Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and put t
     Then run this:
 
     ```jython
-    import time
-
     dac_set(TOP_RAIL, 3.3)
 
     pwm(1, 1000, 0)
@@ -483,8 +455,6 @@ Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and put t
 === "MicroPython"
 
     ```jython
-    import time
-
     nodes_clear()
     dac_set(TOP_RAIL, 3.3)
 
@@ -531,11 +501,9 @@ Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and the t
     Then run this:
 
     ```jython
-    import time
-
-    gpio_set_dir(1, True)
-    gpio_set_dir(2, False)
-    gpio_set_pull(2, 1)
+    gpio_set_dir(1, OUTPUT)
+    gpio_set_dir(2, INPUT)
+    gpio_set_pull(2, "PULLUP")
 
     count = 0
     was_pressed = False
@@ -555,17 +523,15 @@ Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and the t
 === "MicroPython"
 
     ```jython
-    import time
-
     nodes_clear()
     connect(GPIO_1, 10)
     connect(GND, 12)
     connect(GPIO_2, 28)
     connect(GND, 30)
 
-    gpio_set_dir(1, True)
-    gpio_set_dir(2, False)
-    gpio_set_pull(2, 1)
+    gpio_set_dir(1, OUTPUT)
+    gpio_set_dir(2, INPUT)
+    gpio_set_pull(2, "PULLUP")
 
     count = 0
     was_pressed = False
@@ -606,8 +572,6 @@ Physical setup: leave the piezo in `row 25` and `row 55`, and the pot in `row 40
     Then run this:
 
     ```jython
-    import time
-
     dac_set(TOP_RAIL, 3.3)
 
     try:
@@ -626,8 +590,6 @@ Physical setup: leave the piezo in `row 25` and `row 55`, and the pot in `row 40
 === "MicroPython"
 
     ```jython
-    import time
-
     nodes_clear()
     dac_set(TOP_RAIL, 3.3)
 
@@ -675,10 +637,8 @@ Physical setup: leave the LEDs where project 4 put them, red in `row 10`, `11` a
     Then run this:
 
     ```jython
-    import time
-
     for pin in [1, 2, 3]:
-        gpio_set_dir(pin, True)
+        gpio_set_dir(pin, OUTPUT)
 
     count = 0
 
@@ -699,8 +659,6 @@ Physical setup: leave the LEDs where project 4 put them, red in `row 10`, `11` a
 === "MicroPython"
 
     ```jython
-    import time
-
     nodes_clear()
     connect(GPIO_1, 10)
     connect(GPIO_2, 15)
@@ -710,7 +668,7 @@ Physical setup: leave the LEDs where project 4 put them, red in `row 10`, `11` a
     connect(GND, 22)
 
     for pin in [1, 2, 3]:
-        gpio_set_dir(pin, True)
+        gpio_set_dir(pin, OUTPUT)
 
     count = 0
 
@@ -754,8 +712,6 @@ Physical setup:
     Then run this:
 
     ```jython
-    import time
-
     RED = 1      # the GPIO each color is on
     GREEN = 3
     BLUE = 5
@@ -780,8 +736,6 @@ Physical setup:
 === "MicroPython"
 
     ```jython
-    import time
-
     RED = 1      # the GPIO each color is on
     GREEN = 3
     BLUE = 5
@@ -834,9 +788,6 @@ Physical setup:
     Then run this:
 
     ```jython
-    import time
-    import math
-
     FIXED = 10000      # the resistor in rows 42 and 44
     NOMINAL = 10000    # the thermistor at 25C
     BETA = 3950        # the thermistor's B value
@@ -856,9 +807,6 @@ Physical setup:
 === "MicroPython"
 
     ```jython
-    import time
-    import math
-
     FIXED = 10000      # the resistor in rows 42 and 44
     NOMINAL = 10000    # the thermistor at 25C
     BETA = 3950        # the thermistor's B value
@@ -904,17 +852,15 @@ Physical setup:
     Then run this:
 
     ```jython
-    import time
-
     RESISTOR = 10000
 
-    gpio_set_dir(1, True)
+    gpio_set_dir(1, OUTPUT)
 
     while True:
-        gpio_set(1, False)
+        gpio_set(1, LOW)
         time.sleep(5)
         start = time.ticks_ms()
-        gpio_set(1, True)
+        gpio_set(1, HIGH)
         while adc_get(0) < 2.08 and time.ticks_diff(time.ticks_ms(), start) < 10000:
             pass
         seconds = time.ticks_diff(time.ticks_ms(), start) / 1000
@@ -926,21 +872,19 @@ Physical setup:
 === "MicroPython"
 
     ```jython
-    import time
-
     RESISTOR = 10000
 
     nodes_clear()
     connect(GPIO_1, 45)
     connect(ADC0, 46)
     connect(GND, 47)
-    gpio_set_dir(1, True)
+    gpio_set_dir(1, OUTPUT)
 
     while True:
-        gpio_set(1, False)
+        gpio_set(1, LOW)
         time.sleep(5)
         start = time.ticks_ms()
-        gpio_set(1, True)
+        gpio_set(1, HIGH)
         while adc_get(0) < 2.08 and time.ticks_diff(time.ticks_ms(), start) < 10000:
             pass
         seconds = time.ticks_diff(time.ticks_ms(), start) / 1000
@@ -974,8 +918,6 @@ Physical setup:
     Then run this:
 
     ```jython
-    import time
-
     dac_set(TOP_RAIL, 3.3)
 
     while True:
@@ -988,8 +930,6 @@ Physical setup:
 === "MicroPython"
 
     ```jython
-    import time
-
     nodes_clear()
     dac_set(TOP_RAIL, 3.3)
     connect(TOP_RAIL, 10)
