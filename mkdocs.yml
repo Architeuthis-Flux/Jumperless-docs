@@ -23,10 +23,10 @@ not_in_nav: |
 nav:
   - Home: index.md
   - Getting Started: 01-getting-started.md
-  - Simple First Projects: 02-simple-projects.md
 
   - The App: 03-app.md
   - OLED Support: 04-oled.md
+  - Simple First Projects: 02-simple-projects.md
   - Arduino Stuff: 05-arduino.md
   - Config File: 06-config.md
   - GPIO: 05.7-gpio.md

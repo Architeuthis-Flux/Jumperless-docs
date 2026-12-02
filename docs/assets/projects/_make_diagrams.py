@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""Draws the "where the parts go" picture for every project on 02-simple-projects.md.
+
+    python3 docs/assets/projects/_make_diagrams.py
+
+The rows a picture lights up are read from that project's own connect() lines
+on the page, so a picture can't drift from its script. Only where each part
+sits is written here (PROJECTS, at the bottom). Nothing is written if a script
+connects a row with no part in it, a part sits in a row its text never names,
+two legs want the same hole, or a picture's alt text names a row with nothing
+in it.
+
+The board (sizes, spacing, greys) is render_board()'s in JumperlOS
+test/hil/docs_bench/bench.py, so these line up with the captures in
+assets/verify. The row colours here only tell the nets apart, the board picks
+its own. The leading underscore keeps this file out of the built site
+(exclude_docs in mkdocs.yml).
+"""
+import math
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PAGE = os.path.join(HERE, "..", "..", "02-simple-projects.md")
+
+# --- the board, as bench.py draws it ----------------------------------------
+W, H = 688, 468
+X0, CW, S = 20, 22, 14            # first row's x, row pitch, cell size
+TOP_Y, BOT_Y, VP = 90, 214, 20    # first hole's y in each half, hole pitch
+BG, OFF, DIM = "#101216", "#2e3238", "#969696"
+FONT = "Menlo, Consolas, 'DejaVu Sans Mono', monospace"
+
+NETS = {  # node on the page -> (name in the legend, colour)
+    "GPIO_1": ("GPIO 1", "#e83ad6"), "GPIO_2": ("GPIO 2", "#2f8bff"),
+    "GPIO_3": ("GPIO 3", "#19c8d4"), "GPIO_5": ("GPIO 5", "#a37bff"),
+    "GND": ("GND", "#27b84c"), "TOP_RAIL": ("top rail", "#ffa014"),
+    "ADC0": ("ADC 0", "#f2d21b"),
+}
+
+
+def cx(row):
+    return X0 + ((row - 1) % 30) * CW + S / 2
+
+
+def cy(row, hole):  # hole 0-4, counted from the top of the picture in both halves
+    return (TOP_Y if row <= 30 else BOT_Y) + hole * VP + S / 2
+
+
+def pt(leg):
+    return cx(leg[0]), cy(*leg)
+
+
+def n(v):
+    return ("%.1f" % v).rstrip("0").rstrip(".")
+
+
+# --- drawing ----------------------------------------------------------------
+def cell(x, y, fill):
+    return '<rect x="%s" y="%s" width="%d" height="%d" rx="3" fill="%s"/>' % (n(x), n(y), S, S, fill)
+
+
+def text(x, y, s, fill=DIM, size=10, anchor="start", weight="normal"):
+    return '<text x="%s" y="%s" fill="%s" font-size="%d" text-anchor="%s" font-weight="%s">%s</text>' % (
+        n(x), n(y), fill, size, anchor, weight, s)
+
+
+def tag(x, y, s, anchor="start"):
+    """A part's name, on a dark plate so it reads over lit cells."""
+    w = len(s) * 6.05 + 6
+    left = x - 3 if anchor == "start" else x - w + 3 if anchor == "end" else x - w / 2
+    return ('<rect x="%s" y="%s" width="%s" height="14" rx="3" fill="%s" fill-opacity="0.82"/>' % (n(left), n(y - 10.5), n(w), BG)
+            + text(x, y, s, "#eceff3", 10, anchor))
+
+
+def leg_dot(leg):
+    x, y = pt(leg)
+    return '<circle cx="%s" cy="%s" r="3.2" fill="#f4f4f4" stroke="#0b0c0e" stroke-width="1"/>' % (n(x), n(y))
+
+
+def lead(a, b):
+    return '<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#c9c9c9" stroke-width="2.2" stroke-linecap="round"/>' % (
+        n(a[0]), n(a[1]), n(b[0]), n(b[1]))
+
+
+class Part:
+    def __init__(self, name, legs, body, since=None):
+        self.name, self.legs, self.body, self.since = name, legs, body, since
+
+    def rows(self):
+        return {r for r, _ in self.legs}
+
+    def svg(self):
+        return self.body + "".join(leg_dot(l) for l in self.legs)
+
+
+def axial(a, b, length, inner):
+    """A part with a leg at each end: leads, and a body turned to lie along them."""
+    (ax, ay), (bx, by) = pt(a), pt(b)
+    ang = math.degrees(math.atan2(by - ay, bx - ax))
+    return lead((ax, ay), (bx, by)) + '<g transform="translate(%s %s) rotate(%s)">%s</g>' % (
+        n((ax + bx) / 2), n((ay + by) / 2), n(ang), inner(length))
+
+
+BANDS = {"330Ω": ("#ff8a00", "#ff8a00", "#7a4a21"), "10k": ("#7a4a21", "#141414", "#ff8a00")}
+
+
+def resistor(a, b, value, tag_at="left"):
+    def inner(L):
+        s = '<rect x="%s" y="-4.5" width="%d" height="9" rx="4" fill="#d9b77c" stroke="#7d6435"/>' % (n(-L / 2), L)
+        for i, c in enumerate(BANDS[value]):
+            s += '<rect x="%s" y="-4.5" width="2.6" height="9" fill="%s"/>' % (n(-L / 2 + 5 + i * 4.6), c)
+        return s + '<rect x="%s" y="-4.5" width="2.6" height="9" fill="#c9a227"/>' % n(L / 2 - 7)
+    (ax, ay), (bx, by) = pt(a), pt(b)
+    mx, my = (ax + bx) / 2, (ay + by) / 2
+    t = {"left": tag(mx - 11, my + 3, value, "end"), "right": tag(mx + 11, my + 3, value), "none": ""}[tag_at]
+    return Part(value + " resistor", [a, b], axial(a, b, 28, inner) + t)
+
+
+def diode(anode, cathode):
+    def inner(L):
+        return ('<rect x="%s" y="-4.5" width="%d" height="9" rx="2" fill="#1b1c1f" stroke="#8d939b"/>' % (n(-L / 2), L)
+                + '<rect x="%s" y="-4.5" width="4" height="9" fill="#d5d8dc"/>' % n(L / 2 - 8))
+    (ax, ay), (bx, by) = pt(anode), pt(cathode)
+    return Part("diode", [anode, cathode], axial(anode, cathode, 24, inner) + tag((ax + bx) / 2 + 11, (ay + by) / 2 + 3, "diode"))
+
+
+LED_FILL = {"red": "#ff3b30", "yellow": "#ffd21f", "green": "#2fe05a"}
+
+
+def led(anode, cathode, colour="red", label="LED"):
+    (ax, ay), (bx, by) = pt(anode), pt(cathode)
+    mx = (ax + bx) / 2
+    body = ('<circle cx="%s" cy="%s" r="12.5" fill="%s" fill-opacity="0.9" stroke="#ffffff" stroke-opacity="0.55"/>' % (n(mx), n(ay), LED_FILL[colour])
+            + tag(ax, ay - 16, "+", "middle") + tag(mx + 17, ay + 3, label))
+    return Part(label, [anode, cathode], body)
+
+
+def led_circuit(row, colour="red", label="LED"):
+    """The LED and its resistor: resistor row -> row+1, LED + in row+1, - in row+2."""
+    return [resistor((row, 0), (row + 1, 4), "330Ω"), led((row + 1, 1), (row + 2, 1), colour, label)]
+
+
+def tact(a, b, since):
+    """Across the middle gap: top legs in rows a and b, bottom legs right under them."""
+    legs = [(a, 4), (b, 4), (a + 30, 0), (b + 30, 0)]
+    x1, x2, y1, y2 = cx(a) - 9, cx(b) + 9, cy(a, 4) - 9, cy(a + 30, 0) + 9
+    body = ('<rect x="%s" y="%s" width="%s" height="%s" rx="4" fill="#2a2d33" stroke="#8d939b"/>' % (n(x1), n(y1), n(x2 - x1), n(y2 - y1))
+            + '<circle cx="%s" cy="%s" r="11" fill="#0d0f12" stroke="#8d939b"/>' % (n((x1 + x2) / 2), n((y1 + y2) / 2))
+            + tag(x1 - 5, (y1 + y2) / 2 + 3, "tact switch", "end"))
+    return Part("tact switch", legs, body, since)
+
+
+def pot(row, since):
+    legs = [(row, 2), (row + 1, 2), (row + 2, 2)]
+    x1, x2, y = cx(row) - 11, cx(row + 2) + 11, cy(row, 2)
+    body = ('<rect x="%s" y="%s" width="%s" height="46" rx="4" fill="#2a66c9" stroke="#9cc1ff"/>' % (n(x1), n(y - 36), n(x2 - x1))
+            + '<circle cx="%s" cy="%s" r="12" fill="#e9eef5" stroke="#1b3f80"/>' % (n(cx(row + 1)), n(y - 18))
+            + '<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#1b3f80" stroke-width="2.4" stroke-linecap="round"/>' % (
+                n(cx(row + 1) - 7), n(y - 23), n(cx(row + 1) + 7), n(y - 13))
+            + tag(x2 + 6, y - 15, "10k pot"))
+    return Part("pot", legs, body, since)
+
+
+def disc(a, b, label, fill, stroke, mark=""):
+    """A small round 2-leg part sitting over its legs."""
+    (ax, ay), (bx, by) = pt(a), pt(b)
+    mx = (ax + bx) / 2
+    body = ('<circle cx="%s" cy="%s" r="11" fill="%s" stroke="%s"/>' % (n(mx), n(ay), fill, stroke)
+            + mark.replace("MX", n(mx)).replace("MY", n(ay)) + tag(mx - 16, ay + 3, label, "end"))
+    return Part(label, [a, b], body)
+
+
+def photoresistor(a, b):
+    zig = '<path d="M -6 -3 h 12 v 3 h -12 v 3 h 12" transform="translate(MX MY)" fill="none" stroke="#5a1f00" stroke-width="1.6"/>'
+    return disc(a, b, "photoresistor", "#e2703a", "#ffc29f", zig)
+
+
+def thermistor(a, b):
+    return disc(a, b, "thermistor", "#23262b", "#aab1ba")
+
+
+def capacitor(plus, minus):
+    (ax, ay), (bx, by) = pt(plus), pt(minus)
+    mx = (ax + bx) / 2
+    body = ('<circle cx="%s" cy="%s" r="13" fill="#22314c" stroke="#8fb0e8"/>' % (n(mx), n(ay))
+            + '<path d="M %s %s a 13 13 0 0 1 0 22" fill="none" stroke="#dfe6f2" stroke-width="4"/>' % (n(mx + 6.9), n(ay - 11))
+            + tag(ax, ay - 17, "+", "middle") + tag(mx + 18, ay + 3, "capacitor"))
+    return Part("capacitor", [plus, minus], body)
+
+
+def piezo(row, since):
+    """Across the middle gap: one leg in row, the other right under it."""
+    a, b = (row, 4), (row + 30, 0)
+    x, y = cx(row), (cy(*a) + cy(*b)) / 2
+    body = ('<circle cx="%s" cy="%s" r="25" fill="#15171a" stroke="#8d939b"/>' % (n(x), n(y))
+            + '<circle cx="%s" cy="%s" r="4" fill="#000" stroke="#555a61"/>' % (n(x), n(y))
+            + tag(x + 30, y + 3, "piezo"))
+    return Part("piezo", [a, b], body, since)
+
+
+def rgb_led(row):
+    """4 legs in a line: red, common (the long one), green, blue."""
+    legs = [(row + i, 1) for i in range(4)]
+    x, y = (cx(row + 1) + cx(row + 2)) / 2, cy(row, 1)
+    body = lead(pt(legs[0]), pt(legs[3])) + '<circle cx="%s" cy="%s" r="20" fill="#f4f6fa" fill-opacity="0.88" stroke="#cfd6e0"/>' % (n(x), n(y))
+    for leg, s, c in zip(legs, "R-GB", ("#ff6b62", "#eceff3", "#4be07a", "#6aa8ff")):
+        body += text(cx(leg[0]), cy(leg[0], 3) + 3.5, s, c, 10, "middle", "bold")
+    return Part("RGB LED", legs, body + tag(x + 26, y - 14, "RGB LED"))
+
+
+# --- the page ---------------------------------------------------------------
+def read_page():
+    md = open(PAGE, encoding="utf-8").read()
+    out = {}
+    for sec in re.split(r"\n## ", md)[1:]:
+        m = re.match(r"(\d+)\. (.*)", sec)
+        if not m:
+            continue
+        setup, code = sec.split("```jython\n")[0], sec.split("```jython\n")[1].split("```")[0]
+        img = re.search(r"!\[([^\]]*)\]\(assets/projects/(project-\d\d\.svg)\)", setup)
+        assert img and img.group(2) == "project-%02d.svg" % int(m.group(1)), "project %s: no picture line" % m.group(1)
+        rail = re.search(r"dac_set\(TOP_RAIL, ([\d.]+)\)", code)
+        out[int(m.group(1))] = dict(
+            title=m.group(2).strip(), setup=setup[: img.start()], alt=img.group(1), file=img.group(2),
+            connects=[(node, int(row)) for node, row in re.findall(r"connect\((\w+), (\d+)\)", code)],
+            rail=float(rail.group(1)) if rail else None)
+    return out
+
+
+def check(num, proj, parts):
+    where = "project %d (%s)" % (num, proj["title"])
+    holes = [leg for p in parts for leg in p.legs]
+    assert len(holes) == len(set(holes)), where + ": two legs in one hole"
+    for p in parts:
+        if len(p.legs) == 2:
+            assert p.legs[0][0] != p.legs[1][0], where + ": both legs of the %s are in one row" % p.name
+    leg_rows = set().union(*(p.rows() for p in parts))
+    named = set(map(int, re.findall(r"`row (\d+)`", proj["setup"]))) | set(map(int, re.findall(r"`(\d+)`", proj["setup"])))
+    for node, row in proj["connects"]:
+        assert node in NETS, where + ": no colour for " + node
+        assert row in leg_rows, where + ": connects row %d, which has no part in it" % row
+    for p in parts:
+        if p.since and p.since < num:      # placed by an earlier project, whose text names every row
+            assert p.rows() & named, where + ": the text doesn't say the %s stays" % p.name
+        else:
+            assert p.rows() <= named, where + ": the text doesn't name row %s for the %s" % (sorted(p.rows() - named), p.name)
+    connected = {row for _, row in proj["connects"]}
+    legs_in = {row: sum(1 for p in parts for r, _ in p.legs if r == row) for row in leg_rows}
+    for p in parts:                        # a leg in a row that nothing else touches goes nowhere
+        rows = p.rows() if len(p.legs) < 4 else {r for r in p.rows() if r <= 30}   # a tact switch's bottom legs repeat its top ones
+        for row in rows:
+            assert row in connected or legs_in[row] > 1, where + ": row %d has one leg and no connection" % row
+    alt_rows = set()                       # "rows 10 to 12, 15 to 17 and 20 to 22"
+    for m in re.finditer(r"rows? (\d+(?:(?:, | and | to )\d+)*)", proj["alt"]):
+        for a, b in re.findall(r"(\d+) to (\d+)", m.group(1)):
+            alt_rows |= set(range(int(a), int(b) + 1))
+        alt_rows |= set(map(int, re.findall(r"\d+", m.group(1))))
+    assert alt_rows and alt_rows <= leg_rows, where + ": the alt text names row %s, which has nothing in it" % sorted(alt_rows - leg_rows)
+
+
+def draw(num, proj, parts):
+    by_row = {}
+    for node, row in proj["connects"]:
+        by_row.setdefault(row, []).append(NETS[node][1])
+    o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="%s" role="img">' % (W, H, W, H, FONT),
+         "<title>%s</title>" % proj["alt"], '<rect width="%d" height="%d" fill="%s"/>' % (W, H, BG)]
+
+    def strip(y, label, fill):
+        o.append(text(X0 + 4, y - 4, label, "#aaaaaa", 11))
+        o.extend(cell(X0 + i * (CW * 30 / 25) + 4, y, fill) for i in range(25))
+    rail = proj["rail"]
+    strip(20, "top rail +" + (" %sV" % n(rail) if rail else ""), NETS["TOP_RAIL"][1] if rail else OFF)
+    strip(46, "top rail GND", "#1e6e28")
+    for half, y0, label_y in ((0, TOP_Y, TOP_Y - 6), (30, BOT_Y, BOT_Y + 5 * VP + 12)):
+        for r in range(1, 31):
+            row = half + r
+            fills = by_row.get(row)
+            for k in range(5):      # a row on 2 nodes shows both, alternating
+                o.append(cell(X0 + (r - 1) * CW, y0 + k * VP, fills[k % len(fills)] if fills else OFF))
+            if r == 1 or r % 5 == 0:
+                o.append(text(X0 + (r - 1) * CW + 2, label_y, str(row)))
+    o.append('<line x1="10" y1="202" x2="%d" y2="202" stroke="#3c4046" stroke-width="2"/>' % (W - 10))
+    strip(350, "bottom rail +", OFF)
+    strip(384, "bottom rail GND", "#1e6e28")
+    o.extend(p.svg() for p in parts)
+
+    # what the script connects, in the order it connects it
+    x, y, seen = X0 + 4, 424, {}
+    for node, row in proj["connects"]:
+        seen.setdefault(node, []).append(row)
+    for node, rows in seen.items():
+        s = "%s: row%s %s" % (NETS[node][0], "s" if len(rows) > 1 else "", ", ".join(map(str, rows)))
+        w = 20 + len(s) * 6.65 + 18
+        if x + w > W - 10:
+            x, y = X0 + 4, y + 20
+        o.append(cell(x, y, NETS[node][1]))
+        o.append(text(x + 20, y + 11, s, "#d6d9de", 11))
+        x += w
+    o.append("</svg>\n")
+    open(os.path.join(HERE, proj["file"]), "w", encoding="utf-8").write("\n".join(o))
+
+
+def main():
+    page = read_page()
+    button = lambda: tact(28, 30, since=2)
+    knob = lambda: pot(40, since=5)
+    buzzer = lambda: piezo(25, since=7)
+    divider = lambda: resistor((41, 4), (42, 0), "10k", "right")
+    lights = lambda: led_circuit(10, "red", "red") + led_circuit(15, "yellow", "yellow") + led_circuit(20, "green", "green")
+    PROJECTS = {
+        1: led_circuit(10),
+        2: led_circuit(10) + [button()],
+        3: led_circuit(10),
+        4: lights(),
+        5: [knob()],
+        6: led_circuit(10) + [photoresistor((40, 1), (41, 1)), divider()],
+        7: [buzzer()],
+        8: led_circuit(10) + [knob()],
+        9: led_circuit(10) + [button()],
+        10: [buzzer(), knob()],
+        11: lights(),
+        12: [rgb_led(3)] + [resistor((r, 4), (r + 30, 0), "330Ω", side) for r, side in ((3, "left"), (5, "none"), (6, "right"))],
+        13: [thermistor((40, 1), (41, 1)), divider()],
+        14: [resistor((45, 0), (46, 4), "10k"), capacitor((46, 1), (47, 1))],
+        15: [resistor((10, 0), (11, 4), "10k"), diode((11, 0), (12, 4))],
+    }
+    assert set(PROJECTS) == set(page), "projects on the page: %s, placed here: %s" % (sorted(page), sorted(PROJECTS))
+    for num in sorted(page):
+        check(num, page[num], PROJECTS[num])
+    for num in sorted(page):
+        draw(num, page[num], PROJECTS[num])
+    print("wrote %d pictures to %s" % (len(page), os.path.relpath(HERE)))
+
+
+if __name__ == "__main__":
+    main()
