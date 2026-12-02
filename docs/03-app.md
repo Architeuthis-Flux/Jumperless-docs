@@ -50,7 +50,7 @@ The link above will magically lead you to the latest version, and will look some
   
 ### Linux
 
-  - `Jumperless-Linux-x86_64.AppImage` (if you're not sure which flavor of Linux, use this one)
+  - `Jumperless-x86_64.AppImage` (if you're not sure which flavor of Linux, use this one)
   - `Jumperless-Linux-x64.tar.gz` as a fallback if the AppImage won't run
 
 ### Launcher
@@ -76,7 +76,7 @@ But that's like the *least* cool thing the new app can do, here's a list of what
 ## What It Does
 
 
-- **Firmware updating** should be pretty reliable when there's a new version (falls back to instructions for how to do it manually)
+- **Firmware updating** should be pretty reliable when there's a new version (falls back to instructions for how to do it manually), an OG running JumperlOS (version 1.x.y.z) gets the matching `firmware_og_backport.1.x.y.z.uf2` from the same release
 - **Command history and tab completion**, up arrows will go through past commands and are persistent after closing
 - **Properly detects** which port is the main Jumperless Serial and which is routable UART
 - **Arduino flashing from [Wokwi](https://wokwi.com/)** works once again and is a lot more solid

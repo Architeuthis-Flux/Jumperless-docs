@@ -411,14 +411,93 @@ The board comes with a pile of example scripts in `/python_scripts/examples/`. E
 There are three ways to run one. From the REPL, type `files`, open the script, and press `Ctrl+P`. From the main menu, `/` opens the file manager and `/python_scripts/examples/adc_basics.py` runs a script directly. From the clickwheel, `Files` lists the filesystem and clicking a `.py` file runs it.
 
 
+## Memory
+
+Everything a script makes lives in MicroPython's heap. On a V5 without PSRAM that heap isn't a fixed size: it starts at 32 KB and takes more RAM from the rest of the firmware when a script needs it, up to somewhere around 110 KB, then hands it back when a collection finds the extra part empty, or on a soft reset. A small script leaves the RAM for everything else, and a big one (the oscilloscope example needs more than 64 KB just to compile) gets it.
+
+With PSRAM installed the heap is 64 KB plus whatever PSRAM `[hardware] psram_app_size_kb` doesn't take, so there's nothing to grow. On the OG it's a fixed 28 KB.
+
+`mem_report()` shows where the RAM is right now:
+
+```jython
+>>> mem_report()
+MicroPython memory
+  heap now        31.2 KB in 1 area   used 6.1 KB, free 25.1 KB
+  can grow by     80.0 KB              limit 111.2 KB
+  C heap          131.7 KB free of 250.8 KB; the firmware keeps 24.0 KB of it
+  held back       24.0 KB for the text editor's buffer (editor_reserve; not allocated yet)
+  also allocated  editor buffer 0.0 KB, overlay pixels 1.1 KB, API scratch 4.0 KB
+  [micropython]   heap_kb=32 heap_grow=true heap_max_kb=0 editor_reserve=true
+                  run_boot_py=true pause_net_scan=false
+```
+
+- **heap now** is the heap as it stands: how big, in how many pieces, how much of it is in use.
+- **can grow by** is how much more it may take, and **limit** is the two added up. This is the number to look at when you want to know if something will fit.
+- **C heap** is the firmware's own pool that the growing comes out of. The firmware always keeps 24 KB of it (saving a file or the config needs working room), and by default another 24 KB is held back so the text editor can open with its full buffer.
+- **also allocated** is other on-demand RAM: the editor's buffer once it has been opened, the pixels of any [graphic overlays](09.5-micropythonAPIreference.md) you've made, and the scratch space the API uses for long strings.
+- The last two lines are the [`[micropython]` config keys](06-config.md#the-micropython-section), which is where you change any of this.
+
+`mem_status()` returns the same numbers as a dict, in bytes, if you'd rather read them from a script:
+
+```jython
+>>> s = mem_status()
+>>> s['heap_limit'] - s['heap_used']
+107488
+```
+
+The same report is on the main menu port too: `D` opens the status menu, and `Memory Usage` ends with it (after the firmware's own heap list).
+
+Two things about the stock MicroPython calls now that the heap grows. `gc.mem_free()` is the free space in the heap as it stands **plus** what it could still grow by, so it's the real "how much can I still allocate" number. And `micropython.mem_info()` has a new `max new split` field on its `GC:` line, which is the same "can grow by" figure.
+
+For the filesystem, `os.statvfs('/')` works (`f_bsize * f_bfree` is the free space in bytes), and the `memory_report.py` [example](08.5-examples.md) prints all of this plus your biggest files.
+
+### If you get a `MemoryError`
+
+When a script dies with one, the board prints a line under the traceback saying how big the heap was and whether it could still have grown. Then:
+
+- **Soft reset first.** Everything you've defined at the REPL, and everything a script that ran left behind in globals, stays in the heap until a soft reset: `Ctrl+D` on an empty line of the REPL (JumperIDE does this when you hit `Run`). After a `MemoryError` it's the first thing to try, because the leftovers of the failed run are still there.
+- **`del` what you're done with, then `gc.collect()`.** A big list or buffer you no longer need is only given back once nothing refers to it.
+- **Make big things once.** One `bytearray(4000)` you reuse beats a list of 4000 ints (16 KB) you rebuild every loop. The heap can only grow by a whole chunk at a time, so a single object bigger than about half the free RAM won't fit even when the total looks like enough.
+- **Give it more.** `` `[micropython] editor_reserve = false; `` hands scripts the 24 KB normally kept for the editor. `heap_kb` raises the starting size, which helps a script that needs one large object early.
+- **Stop other things holding RAM.** A [graphic overlay](09.5-micropythonAPIreference.md) is 1.1 KB each for as long as the board is on, and opening the text editor takes its 24 KB until reboot.
+
+If you build the firmware yourself, `-DMICROPY_PY_MATH_SPECIAL_FUNCTIONS=0` in `build_flags` takes `math.erf()`, `erfc()`, `gamma()` and `lgamma()` out and frees another 4.6 KB of RAM (the OG build already has it set).
+
+## Stopping a script
+
+| Where you're connected | Key | What it does |
+|---|---|---|
+| Main menu port (the 1st one) | `Ctrl+Q` | Stops the running script with a `KeyboardInterrupt`. At the REPL prompt it leaves the REPL. |
+| JumperIDE / raw REPL port (the 3rd one) | `Ctrl+C` | Stops the running script with a `KeyboardInterrupt`. |
+| JumperIDE / raw REPL port (the 3rd one) | `Ctrl+D` | At an empty prompt: soft reset (clears everything the session defined, keeps your connections). While a script is running: stops it and then soft resets. |
+
+`Ctrl+C` on the main port is not the stop key, so you can still type it at a script that wants it; `Ctrl+Q` is.
+
+The stop key is noticed wherever it is in what you send. (Up to 5.7.11.x it only counted if it was the first unread character, so a `Ctrl+C` sent after a newline or after other typed-ahead text was missed. If you're scripting an older board, send it on its own and send it twice.)
+
+A stop arrives in your script as a `KeyboardInterrupt`, so `try` / `finally` cleanup runs, and so does this, which is why a script can refuse to stop:
+
+```jython
+while True:
+    try:
+        do_something()
+    except:              # catches KeyboardInterrupt too - the script can't be stopped
+        pass
+```
+
+Write `except Exception:` instead. `KeyboardInterrupt` isn't an `Exception`, so it gets through and the script stops.
+
 ## Troubleshooting
 
 **REPL not responding:**
-- Press Ctrl+Q to force quit on the main menu port (port 1), or Ctrl+C on the 3rd port that JumperIDE uses
+- Press Ctrl+Q to force quit on the main menu port (port 1), or Ctrl+C on the 3rd port that JumperIDE uses. [Stopping a script](#stopping-a-script) has the rest.
 - Unplug / replug your Jumperless (don't worry, almost everything is persistent)
 
 **`@micropython.native` / `@micropython.viper` reboots the board:**
-- On 5.7.11.0 defining one is fine, calling it hard faults (the function pointer is missing its Thumb bit, so the first call is a UsageFault). After it comes back, press `m` on the main menu port and it prints a `[crashlog]` line saying so.
+- On 5.7.11.0 and earlier defining one is fine, calling it hard faults (the function pointer is missing its Thumb bit, so the first call is a UsageFault). After it comes back, press `m` on the main menu port and it prints a `[crashlog]` line saying so. That should be fixed since 5.7.11.1.
+
+**`MemoryError`:**
+- See [Memory](#memory) above: `mem_report()` shows how much there is and what's holding it, and a soft reset (`Ctrl+D`) is the first thing to try.
 
 
 

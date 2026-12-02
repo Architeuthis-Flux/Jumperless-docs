@@ -33,6 +33,7 @@ nav:
   - File Manager: 08-file-manager.md
   - MicroPython: 08-micropython.md
   - Examples: 08.5-examples.md
+  - Measuring a Part: 08.6-measuring-a-part.md
   - MicroPython API Reference: 09.5-micropythonAPIreference.md
   - JFS (Filesystem): 09.6-jfs.md
 

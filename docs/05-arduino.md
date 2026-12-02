@@ -173,7 +173,7 @@ Here are the most useful functions you can call with `<p>` tags:
 "nodes_clear()"               // Clear ALL connections
 
 // Analog I/O
-"adc_get(0)"                  // Read voltage (channels 0-7, 0-3 are the routable ones)
+"adc_get(0)"                  // Read voltage (channels 0-7, 0-4 are the routable ones, 4 is the 0-5V one)
 "dac_set(0, 3.3)"            // Set DAC output voltage
 "dac_set(TOP_RAIL, 5.0)"     // Set rail voltage
 
@@ -235,7 +235,7 @@ void loop() {
 
 | Command | What it does |
 |---------|--------------|
-| `f 1-30` | Connect nodes 1 and 30 |
+| `f 1-30` | Replace all connections with 1-30 (`+ 1-30` adds one without clearing) |
 | `+ D13-GND` | Add connection (alternate syntax) |
 | `- 1-30` | Remove connection |
 | `x` | Clear all connections |

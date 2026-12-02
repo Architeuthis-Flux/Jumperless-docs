@@ -12,7 +12,7 @@ So fork the firmware here: https://github.com/Architeuthis-Flux/JumperlOS
 
 I'm using PlatformIO in VSCode. Open the cloned `JumperlOS` folder itself, `platformio.ini` is at the root so the whole repo is the PlatformIO project.
 
-The build environment is `jumperless_v5`. There's also `jumperless_v5_debug` (flashes over SWD), `jumperless_v5_erase` (wipes the file system while flashing) and `jumperless_og` for the original RP2040 Jumperless. `CodeDocs/CONTRIBUTING.md` has the `pio run` / `pio run -t upload` steps.
+The build environment is `jumperless_v5`. There's also `jumperless_v5_debug` (flashes over SWD), `jumperless_v5_erase` (wipes the file system while flashing) and `jumperless_og` / `jumperless_og_debug` for the original RP2040 Jumperless (its ports are `JLOGport1` to `JLOGport7` instead). `CodeDocs/CONTRIBUTING.md` has the `pio run` / `pio run -t upload` steps.
 
 If your board doesn't come up on the port PlatformIO expects, comment out (or change) `upload_port = /dev/cu.usbmodemJLV5port1` and `monitor_port = /dev/cu.usbmodemJLV5port1` in `platformio.ini` so it'll just automatically find it. On macOS with a stock V5 that's the name it enumerates as, so you may not need to touch them.
 
@@ -42,6 +42,6 @@ If you want your own single-character shortcut, find an unused one and register 
 
 ## To actually write the app
 
-The code for `Custom App` is [`customApp()` in `src/Apps.cpp`](https://github.com/Architeuthis-Flux/JumperlOS/blob/main/src/Apps.cpp) (line 1358 in 5.7.11.0). It's mostly uncommented, but it shows the calls: `addBridgeToState` / `removeBridgeFromState` plus `refreshConnections`, `setTopRail`, `setDacByNumber`, `readAdcVoltage`, INA0 current and bus voltage, `probing.justReadProbe` and `checkProbeButtonState`, and `b.print` on the LEDs. Fair warning, it paints `Fuck    you!` on the breadboard at one point. There are tons more, but what's shown there are the higher-level helper functions that should roughly do what they say they're doing. If you want to skip the router entirely, `sendXYraw(chip, x, y, 1)` sets a single crosspoint on one of the crossbar chips directly (and 0 instead of 1 clears it), it's the same thing as `send_raw()` in MicroPython.
+The code for `Custom App` is [`customApp()` in `src/Apps.cpp`](https://github.com/Architeuthis-Flux/JumperlOS/blob/main/src/Apps.cpp) (line 1257 in 5.7.11.5). It's mostly uncommented, but it shows the calls: `addBridgeToState` / `removeBridgeFromState` plus `refreshConnections`, `setTopRail`, `setDacByNumber`, `readAdcVoltage`, INA0 current and bus voltage, `probing.justReadProbe` and `checkProbeButtonState`, and `b.print` on the LEDs. Fair warning, it paints `Fuck    you!` on the breadboard at one point. There are tons more, but what's shown there are the higher-level helper functions that should roughly do what they say they're doing. If you want to skip the router entirely, `sendXYraw(chip, x, y, 1)` sets a single crosspoint on one of the crossbar chips directly (and 0 instead of 1 clears it), it's the same thing as `send_raw()` in MicroPython.
 
 If your app changes connections, call `SlotManager::getInstance().enterTemporarySlot(8)` at the start and `leaveApp()` on every way out, so the user's slot comes back the way they left it.

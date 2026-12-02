@@ -8,15 +8,12 @@ This page walks you through the first hour with a Jumperless V5. Each section en
 
 ## What's in the box
 
-![the box: the probe, the Jumperless, the SBC adapter and the FPC adapter](assets/batchone-2.jpg)
+- **The Jumperless.** obviously.
+- **The probe.** Plugs into the socket on the right side of the board. It has a `Select` / `Measure` switch and two buttons, `Connect` (front) and `Remove` (rear).
+- **A little breakout board and a ribbon cable.** It brings the DACs, GPIO, and a few other signals out to pin headers so you can clip a scope or meter to them. It's optional, you don't need it for anything on this page.
+- **A sheet of stick-on rubber feet.** These are for the [3D printed stand](10-3d-stand.md), which isn't in the box because it doesn't fit.
 
-- <span class="red">The Jumperless.</span> The breadboard with the RP2350 and 12 crossbar switches underneath it.
-- <span class="orange">The probe.</span> Plugs into the socket on the right side of the board. It has a `Select` / `Measure` switch and two buttons, `Connect` (front) and `Remove` (rear).
-- <span class="yellow">The SBC adapter.</span> It plugs into the Nano header and turns it into a Raspberry Pi's 40 pin header (both adapters are in the [Adapter Boards](09.8-odds-and-ends.md#adapter-boards) section of Odds and Ends).
-- <span class="green">The FPC adapter and a ribbon cable.</span> It brings the DACs, ADCs, GPIO and the UART out to pin headers so you can clip a scope or meter to them, plus 2 Qwiic ports and a spot for a Bus Pirate. It's optional, you don't need it for anything on this page.
-- <span class="blue">A sheet of stick-on rubber feet.</span> These are for the [3D printed stand](10-3d-stand.md), which isn't in the box because it doesn't fit.
-
-Two things that are *not* in the box but you'll probably want: a [stand](10-3d-stand.md) and an [OLED](04-oled.md). The OLED copies everything the breadboard LEDs say into actual text, and a few interactions are easier with one. On rev 7 boards it plugs straight into the pin headers on the Jumperless, on rev 5 boards (Crowd Supply and Mouser) it goes on the SBC adapter.
+Two things that are *not* in the box but you'll probably want: a [stand](10-3d-stand.md) and an [OLED](04-oled.md). The OLED copies everything the breadboard LEDs say into actual text, and a few interactions are easier with one. On rev 7 boards it plugs straight into the pin headers on the board; on rev 5 boards (Crowd Supply and Mouser) it goes on the breakout board.
 
 ----
 
@@ -24,7 +21,9 @@ Two things that are *not* in the box but you'll probably want: a [stand](10-3d-s
 
 Plug in the USB-C and it will do a startup animation on the LEDs. That's it, it's on.
 
-It also shows up on your computer as four serial ports. The first one is the main terminal, where the menu shows up when you type `m` and where most of the typed commands on this site go. You don't *need* the terminal for anything on this page, but it's useful to have open because everything the board prints on the LEDs gets printed there too. The easiest way to open it is [the App](03-app.md), but any serial terminal works.
+It also shows up on your computer as four serial ports. The first one is the main terminal, where the menu shows up when you type `m` and where most of the typed commands on this site go. You don't *need* the terminal for anything on this page, but it's useful to have open because everything the board prints on the LEDs gets printed there too. The easiest way to open it is [the App](03-app.md), but any serial terminal works (the baud rate doesn't matter).
+
+Type `M` and it also shows up as a USB microphone, streaming `ADC 0` and `ADC 1` to your computer (it's off by default, and turning it on or off re-enumerates USB, so the serial ports drop for about 2 seconds).
 
 When it boots it loads the last `slot` you were using, so your circuit is still there after a power cycle.
 
@@ -43,7 +42,7 @@ Keep the switch on the probe set to `Select`. That's the normal probing mode.
 
 `Measure` turns the probe into a voltmeter: the `logo` goes purple, and touching any `row` reads its voltage on the OLED and in the terminal. It uses a temporary ADC connection that never gets saved, so you can poke around without changing your circuit.
 
-**The probe is read by a resistive voltage divider**, so putting your fingers on the pads (or the back sides of the 4 risers that connect the `probe sense` boards to the main board) will give you weird readings. If taps land on the wrong row, run `Calibration` > `Probe Pads` from the click wheel menu and follow the prompts (the [Calibration](05.8-calibration.md) page walks through it, and everything else in that menu).
+**The probe is read by a resistive voltage divider**, so putting your fingers on the pads (or the back sides of the 4 risers that connect the `probe sense` boards to the main board) will give you weird readings. If taps land on the wrong row, run `Calibration` > `Probe Pads` from the click wheel menu and follow the prompts.
 
 ----
 
@@ -139,15 +138,69 @@ When I say `click`, it's more of a diagonal push toward the center of the board 
 
 ----
 
+## The menu
+
+`Click` the wheel, or type `K` in the terminal. It's the same menu either way, and whichever one you opened it with, the other one works too.
+
+On the breadboard it shows one row at a time. In the terminal it shows the whole thing as columns, the top level stays on the left and each submenu you go into adds a column to its right.
+
+![the click wheel menu in the terminal, three columns deep at OLED > Show in Term](assets/verify/click-menu-terminal.png)
+
+The arrow keys are the wheel:
+
+- `↑` / `↓` is turning it
+- `→` (or `Enter`, or `Space`) is a `click`
+- `←` (or `Backspace`) is a `hold`, it backs out one level (at the top level it closes the menu)
+- `q` (or `Esc`) closes it from anywhere
+
+When you pick something, the columns go away and it leaves one line with what you picked, so it's still there when you scroll back:
+
+```jython
+OLED > Show in Term > On
+```
+
+The screens that ask for a value work the same way. For a voltage, `↑` / `↓` steps it 0.1 V, `Enter` sets it, and `←` cancels. For picking a row, `↑` / `↓` moves one `node` at a time.
+
+Here's what's in the top level:
+
+```jython
+Rails             Top / Bottom / Both, then a voltage
+Connect           Add / Remove, connecting with just the wheel
+Parts             Place Part, Test Part, Remove Parts, Auto Scan
+GPIO              Set Pins, BCD Counter
+Output            Limits, GPIO, UART, Voltage (the DACs and rails)
+Show              Digital, UART, I2C, Current, Voltage
+Apps              Snake, uPython REPL, I2C Scan, OLED Images and a few more
+Calibration       Probe Pads, Switch Thresh, DACs Calib, Full Test and a few more
+Files             the file manager
+Slots             Load, Clear, Save to
+History           scrub back through every change
+Display Options   Colors, Jumpers, Bright
+OLED              Font, Display Size, Pins, StartUp Messge, Show in Term, Lock Connect, Connect On Boot, Connect
+Routing Options   Stack
+```
+
+`Files` and `History` don't have a submenu, they open as soon as you `click` them (the `›` after a row in the terminal means there's more to pick after it).
+
+`Connect` and `History` are covered above ([Connecting with just the click wheel](#connecting-with-just-the-click-wheel), [Undo / Redo](#undo-redo)), `Rails` and `Slots` are below ([Power](#power-rails-and-dacs), [Slots](#slots)). The rest have their own pages: [Parts](05.5-parts.md), [GPIO](05.7-gpio.md), [Calibration](05.8-calibration.md), [File Manager](08-file-manager.md) and [OLED](04-oled.md).
+
+??? tip "Try it"
+    1. Type `K` in the terminal. The menu shows up as a column with `Rails` highlighted.
+    2. `↓` to `Slots`, then `→`. A second column shows `Load`, `Clear` and `Save to`.
+    3. `←` to back out, then `q` to close it.
+    4. Now `click` the wheel and turn it. The terminal follows along.
+
+----
+
 ## Power: rails and DACs
 
 There are four adjustable voltage sources: the `top rail`, the `bottom rail`, `DAC 0`, and `DAC 1`. All of them go from -8 V to +8 V.
 
 **Rails** are the easiest. `Click` the wheel, pick `Rails`, then `Top`, `Bottom`, or `Both`. Turn the wheel to pick a voltage, `click` to set it, `hold` to cancel. The rail strips light up with the voltage (red for positive, blue for negative), and the `+` pads on the ends of the rails are now that voltage. The `-` pads are always `GND`.
 
-**DACs** are the same idea but they're `node`s you connect to a row rather than a whole strip: `Output` > `Voltage` > `DAC 0` / `DAC 1`, pick the voltage, then pick a row. You can also tap the `DAC` pad by the logo while probing (see [special functions](#special-functions)). By default `DAC 0` is busy powering the probe, so `DAC 1` is the one to reach for.
+**DACs** are the same idea: `Output` > `Voltage` > `DAC 0` / `DAC 1`, pick the voltage, then pick a row. You can also tap the `DAC` pad by the logo while probing (see [special functions](#special-functions)). By default `DAC 0` is busy powering the probe, so `DAC 1` is the one to reach for.
 
-**Shortcut:** in idle mode, tap a rail `+` pad to highlight it, then `click` the wheel to adjust that voltage right there. Same for a `DAC`, once it's connected to something. This shortcut is on by default only when an OLED is connected, because the OLED's `adjust?` hint is what makes it discoverable. To have it always on, put this in your [config](06-config.md):
+**Shortcut:** in `idle` mode, tap a rail `+` pad to highlight it, then `click` the wheel within 5 seconds to adjust that voltage right there (after that the `adjust?` goes away and a `click` opens the menu like nothing's highlighted). Same for a `DAC`, once it's connected to something. This shortcut is on by default only when an OLED is connected, because the OLED's `adjust?` hint is what makes it discoverable. To have it always on, put this in your [config](06-config.md):
 
 Type it into the terminal, backtick and all (the backtick is the config command):
 
@@ -192,7 +245,7 @@ ADC Pad
   └─ [Tap a row to connect it to, and its voltage shows on the LEDs]
 ```
 
-The four `user pads` (the two little guys and the two buildings) are shortcuts to a fixed set: `top guy` is `UART Tx`, `bottom guy` is `UART Rx`, and the two `buildings` are the current sense inputs `I+` and `I-` (the `buildings` don't always register a tap, so get to `I+` / `I-` with the click wheel instead, see [Measuring](#measuring-things)). You can reassign them in the [config](06-config.md) under `[logo_pads]`.
+The four `user pads` (the two little guys and the two buildings) are shortcuts to a fixed set: `top guy` is `UART Tx`, `bottom guy` is `UART Rx`, and the two `buildings` are the current sense inputs `I+` and `I-`. You can reassign them in the [config](06-config.md) under `[logo_pads]`.
 
 ![userPads](https://github.com/user-attachments/assets/6925e9ed-fb6b-46a2-b377-205107df6a78)
 
@@ -208,14 +261,10 @@ The four `user pads` (the two little guys and the two buildings) are shortcuts t
 
 A few ways to see what your circuit is doing:
 
-- **Just tap it.** Leave the switch on `Select` and tap a connected row, or scroll to it with the click wheel, and the OLED and terminal show the voltage on that net and the current flowing through that connection (the biggest one, if the net has a few wires). The board is measuring voltage and current on every net in the background, so there's nothing to set up.
 - **The probe's `Measure` switch.** Touch a row, read the voltage. Nothing gets saved.
 - **The `ADC` pad.** Connect an ADC to a row and it stays there, showing the voltage on that row's LEDs and, if you highlight it, on the OLED / terminal. The ADCs read -8 V to +8 V.
 - **The `Show` menu.** `Show` > `Voltage` / `Digital` / `Current` picks a measurement and a row to put it on from the wheel instead of the probe.
-- **Current sense.** In `Connect` mode, turn the wheel counterclockwise past `row 1`. A couple of detents and it wraps onto `Current`, the OLED reads `Current -` and the breadboard spells it out with `I-` lit. One more detent counterclockwise is `I+` (if you overshoot into `UART`, one detent clockwise comes back). `Click` within 5 seconds of the last turn, then tap the row it goes on. With `I+` and `I-` on two different `net`s, a virtual wire with "marching ants" should show the current flowing between them. Or `Show` > `Current` from the menu, which asks for `Pos`, its row, `Neg`, its row (rows and Nano pins only, it can't reach the rail pads). (The background scan puts ants on any wire with current flowing too, the `net_currents` key in the [config](06-config.md) turns it off, and the `current_flow` key set to `electron` makes them march the other way, the numbers stay conventional.)
-
-!!! note "Idle mode currents are an estimate"
-    They're read using the crossbar's own resistance as the shunt (about 40Ω per crosspoint) and one ADC is multiplexed across every net, so connecting current sense manually with `I+` / `I-` is a bit more accurate.
+- **Current sense.** Tap the `building` pads in `Connect` mode to get `I+` (top) and `I-` (bottom). Put them on two different `net`s and a virtual wire with "marching ants" shows the current flowing between them. (The board also scans every wire in the background and puts ants on the ones with current flowing, which you can turn off with `[measurement] net_currents = 0;` in the [config](06-config.md).)
 
 <video autoplay loop muted playsinline width="60%">
   <source src="https://github.com/user-attachments/assets/7fa478f0-bbdf-4d48-b6a3-dcb1a36f23d0" type="video/mp4">
@@ -227,7 +276,7 @@ A few ways to see what your circuit is doing:
 
 ??? tip "Try it"
     1. Set the top rail to 3.3 V (`Rails` > `Top`, see [Power](#power-rails-and-dacs)), then put an LED and a resistor (anything 220 Ω to 1 kΩ) in series between `row 10` and `row 12`, LED long leg toward row 10.
-    2. With the probe off the board, click `Connect`, tap the top rail `+`, then `row 10`. Turn the wheel counterclockwise past `row 1` until the OLED reads `Current -`, one more detent to `Current +`, `click`, and tap `row 12`. The cursor jumps back to `row 15` after that, so turn counterclockwise again until it reads `Current -`, `click`, and tap the `-` rail pad.
+    2. Click `Connect`, tap the top rail `+`, then `row 10`. Then tap the top `building` pad (`I+`) and `row 12`. Then tap the bottom `building` pad (`I-`) and the `-` rail pad.
     3. The LED lights, and the ants march from `I+` to `I-`. The OLED shows the current as soon as `I+` and `I-` are connected (the net is called `I Sense`), and tapping row 12 in idle mode shows it on the terminal too.
 
 ----
@@ -239,13 +288,14 @@ Most of the time the probe isn't in a mode (rainbow `logo`), and there's a lot y
 ![idle](https://github.com/user-attachments/assets/304d787a-c5f5-4da0-bd95-1a82bcdf83c1)
 
 - **Tap a row to highlight its `net`.** The row you tapped gets a slightly different animation from the rest of the net.
-- **Turn the click wheel** to walk the highlight along the rows, as if you tapped each one.
-- **`Connect`** puts you in `Connect` mode already `holding` the row you tapped, and drops you back to idle once you've connected it to something. (If you got to the row by turning the wheel instead of tapping it, you start out holding nothing.)
+- **Turn the click wheel** to walk the highlight along the rows, as if you tapped each one. In the terminal, `←` / `→` on an empty line do the same thing, and a `Space` on its own is a `click`.
+- With an OLED, turning past the last header pin (or back past row 1) shows a few status pages (power, GPIO, ADC and system) with nothing highlighted, `[clickwheel] stats_pages` in the [config](06-config.md) changes that (`on`, `logo` for the pages plus the startup logo, or `off` for just the logo).
+- **`Connect`** puts you in `Connect` mode already `holding` the row you tapped within 1 second of highlighting, and drops you back to idle once you've connected it to something. (If you got to the row by turning the wheel instead of tapping it, you start out holding nothing.)
 - **`Remove`** flashes a warning on the highlighted net; press it again within a second or so and you're in `Remove` mode with that `node` already picked.
 - The highlighted net's voltage and current print on the OLED and the terminal, whatever is on it. A `GPIO` input or an `ADC` on the net shows its reading too.
 - If it has a **`GPIO` output** on it, `Connect` toggles it high / low.
-- If it's a **rail or a DAC**, `click` the wheel to [adjust the voltage](#power-rails-and-dacs).
-- If it's a **`GPIO`**, a quick `click` opens that pin's options. See [GPIO](05.7-gpio.md).
+- If it's a **rail or a DAC**, `click` the wheel within 5 seconds to [adjust the voltage](#power-rails-and-dacs).
+- If it's a **`GPIO`**, a `click` within 1 second of highlighting it opens that pin's options (only with an OLED connected). See [GPIO](05.7-gpio.md).
 - If it's a pin of a **placed part**, the OLED shows the part and pin name. See [Parts](05.5-parts.md).
 
 ??? tip "Try it"
@@ -284,6 +334,7 @@ Everything above can also be done by typing. Open the first serial port ([the Ap
 ```jython
 m           show the menu again
 n           show the net list (what's connected to what)
+K           the click wheel menu (arrow keys to move around)
 + 1-5,10-gnd   add connections
 - 1-5       remove a connection
 x           clear all connections
@@ -295,9 +346,7 @@ U           show up as a USB drive
 
 `p` and `/` take over the terminal, `Ctrl+Q` gets you back out of both. A script you run leaves whatever it connected on the board, `x` clears it.
 
-Case doesn't matter in the connection lists (`10-gnd` and `10-GND` are the same thing), and if you send it something that would obviously cause problems, like `TOP_RAIL-GND`, it'll just ignore it and move on. There's more on the netlist format in [this Crowd Supply update](https://www.crowdsupply.com/architeuthis-flux/jumperless-v5/updates/jumperless-probelessly).
-
-Type `help` or `[command]?` for the onboard docs on any of them, and `e` to show more of the menu.
+Type `h` (or `help`) for the onboard help browser, `help [topic]` or `[command]?` for the docs on any one of them, and `e` to show more of the menu.
 
 ??? tip "Try it"
     1. Type `+ 1-5` and watch the wire appear on the board.

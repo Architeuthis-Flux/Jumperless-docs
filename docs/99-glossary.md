@@ -18,7 +18,7 @@
 
 `chip` = shorthand for the CH446Qs specifically, lettered A-L. The first 8 (A-H) are considered "breadboard `chips`", and the last 4 (I-L) are considered "special function" chips (enter `c` to see their connections)
 
-`menu` = I generally mean the onboard clickwheel `menu` when I say this (`click` the wheel to enter those and `scroll` around.) Sometimes I mean the `main menu` which is the list of single character command that gets presented over serial.
+`menu` = I generally mean the onboard clickwheel `menu` when I say this (`click` the wheel, or type `K` in the terminal, to enter those and `scroll` around.) Sometimes I mean the `main menu` which is the list of single character command that gets presented over serial.
 
 
 ## Slots and Files

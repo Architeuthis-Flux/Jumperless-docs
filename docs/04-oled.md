@@ -117,6 +117,38 @@ There are four of them. `gpio_7_8` runs the OLED through the crossbar to rows `D
 
 The `O` command cycles through GPIO 7/8, RP6/RP7 and internal I2C0, or you can jump straight to one with `O0` through `O3` or a name like `O i2c0`. In the click menu it's `OLED` > `Pins`, with `GPIO7/8`, `RP6/7` and `Intrnal`.
 
+## Status pages
+
+In idle mode, turning the click wheel walks the highlight along the rows and then the Nano header. Between the last header pin and `row 1` it stops on four pages of live readings instead of wrapping straight around. Nothing on the board is highlighted while you're on one, and the page keeps updating for as long as you leave it there. The marks down the right edge show which of the four you're on.
+
+Scrolling on past the last header pin, they come up in this order (and in reverse if you back into them from `row 1`):
+
+**Power.** The four supplies, `top rail`, `bottom rail`, `DAC 0` and `DAC 1`, with the voltage each is set to and the current it's putting out. `DAC 0` has a current sensor on its output, so its number is measured (and includes the probe, when `DAC 0` is powering it). The other three are added up from the [idle mode current estimates](01-getting-started.md#measuring-things), and read `- -` when there's nothing fresh to add up.
+
+![the power page: TOP 0.00 V, BOT 0.00 V, DAC0 3.30 V, DAC1 4.40 V, each with 0.0 mA](assets/verify/oled-status-power.png)
+
+**GPIO.** All ten routable GPIOs, `1`-`8` then `Tx` and `Rx`. The box is the level: filled is high, empty is low, just the corners with a dash is floating, and a single dot is an input that isn't connected to anything. The letter underneath is what the pin is doing: `i` input, `o` output, `P` PWM, `U` UART, and `D` / `C` for I2C data and clock. It's underlined when the pin is the one driving.
+
+![the GPIO page: 1 to 5 and 8 are outputs with 3 and 8 high, 6 and 7 are inputs on nothing, Tx and Rx are the UART](assets/verify/oled-status-gpio.png)
+
+**ADC.** The voltage on each of `A0`-`A4` that's connected to something (`- -` if it isn't), and `Tip`, which is the probe tip when its switch is on `Measure`.
+
+![the ADC page with nothing connected: A0 to A4 and Tip all reading - -](assets/verify/oled-status-adc.png)
+
+**System.** Where the probe's switch is and how much current the probe is drawing (only when it's powered from `DAC 0`), the ± supply the rails and DACs run from, how long the board's been up, free RAM, and the firmware version.
+
+![the system page: Probe select, PSU ±9.1 V, Up 0:17:37, RAM 26 kB, v5.7.11.5](assets/verify/oled-status-system.png)
+
+One more detent and you're on `row 1`. Each page also prints as one line in the terminal.
+
+If you'd rather the wheel didn't stop there, it's a [config](06-config.md) setting. `on` is the default, `logo` adds a fifth stop that shows your startup image or message, and `off` swaps all of them for one stop with the Jumperless logo:
+
+```jython
+`[clickwheel] stats_pages = off;
+```
+
+Without an OLED there's nothing to show them on, so the wheel wraps straight from the header to `row 1`.
+
 ## Bitmap Editor
 
 The built-in bitmap editor lets you create and edit OLED images directly on your Jumperless using your terminal and the clickwheel.

@@ -28,7 +28,7 @@ The keys:
 
 ![Inside the Probe category](assets/config-tui-probe.png)
 
-**Most changes apply live.** Every edit goes through the same machinery as the paste path, so the board reacts while you're still in the menu - hit `enter` on `led_brightness` and hold `right`, and the breadboard gets brighter under your finger, change the OLED font and it redraws, tweak the menu FX and the next transition wears it. The exceptions only take effect on the next boot: the `[hardware]` keys, `probe.use_pio_button`, `probe.led_on_button_pin`, `clickwheel.encoder_pio`, and the `[usb_audio]` keys (turning `usb_audio.enabled` on live re-enumerates USB and drops the serial ports for about 2 seconds).
+**Most changes apply live.** Every edit goes through the same machinery as the paste path, so the board reacts while you're still in the menu - hit `enter` on `led_brightness` and hold `right`, and the breadboard gets brighter under your finger, change the OLED font and it redraws, tweak the menu FX and the next transition wears it. The exceptions only take effect on the next boot: the `[hardware]` keys, `probe.use_pio_button`, `probe.led_on_button_pin`, `clickwheel.encoder_pio`, and the `[usb_audio]` keys (at boot the mic just comes up with no port drop, to turn it on or off right now use `M` in the terminal, which re-enumerates USB and drops the serial ports for about 2 seconds, and `Ms` saves it).
 
 ![The Display category - brightness sliders that apply as you arrow through them](assets/config-tui-display.png)
 
@@ -64,12 +64,12 @@ Jumperless Config:
 `[probe] pad_min = 15;
 `[probe] pad_max_measure = 4111;
 `[probe] pad_max_measure_gpio = 4110;
-`[probe] pad_min_measure = 10;
 `[probe] switch_threshold_high = 1.2000;
 `[probe] switch_threshold_low = 0.9000;
 `[probe] switch_select_max_ma = 0.0000;
 `[probe] switch_blink_hold_pct = 50;
 `[probe] measure_voltage = 3.3671;
+`[probe] tip_guard = true;
 `[probe] current_zero = 2.1667;
 `[probe] min_valid_reading = 85;
 `[probe] droop_v0 = 3.3500;
@@ -78,7 +78,9 @@ Jumperless Config:
 
 `[clickwheel] encoder_pio = auto;
 `[clickwheel] rail_click_adjust = oled_only;
+`[clickwheel] stats_pages = on;
 `[clickwheel] part_walk = z;
+`[clickwheel] pwm_freq_entry = scroll;
 `[clickwheel] fx_type = glow;
 `[clickwheel] fx_duration_ms = 160;
 `[clickwheel] fx_tint = 0x00;
@@ -199,6 +201,13 @@ Jumperless Config:
 `[usb_audio] rate = 16000;
 `[usb_audio] full_scale = 8.00;
 `[usb_audio] dc_block = true;
+
+`[micropython] heap_kb = 32;
+`[micropython] heap_grow = true;
+`[micropython] heap_max_kb = 0;
+`[micropython] editor_reserve = true;
+`[micropython] run_boot_py = true;
+`[micropython] pause_net_scan = false;
 ```
 
 
@@ -207,6 +216,21 @@ This is just a file on your filesystem called `config.txt` and you can edit that
 ![config.txt open in a text editor on a computer, with the Jumperless mounted as a drive](https://github.com/user-attachments/assets/bb6a9d29-3d85-46e4-99e7-ae023c4be754)
 
 The `[calibration]` numbers come from `Calibration` > `DACs Calib` on the click wheel. It runs by itself on first startup, and you can run it again if the DAC or ADC voltages look off (it sets a bunch of DAC voltages and reads them back with the INA219 to work out the zero and spread for each one). The probe's own calibration (`pad_min`, `pad_max*`, the switch thresholds) is in `[probe]` - the [Calibration](05.8-calibration.md) page covers what sets each one.
+
+The `[calibration]` numbers only get used when `[hardware] generation` matches the board (5 on a V5, 1 on an OG), and the calibration writes that when it saves, so if `generation` reads 5 on an OG, run `$` again. On an OG it fits `DAC0`, `DAC1` and `ADC1`-`ADC3` against `ADC0` through the crossbar instead of using the INA219.
+
+## The `[micropython]` section
+
+These decide how much RAM MicroPython gets and what else runs while a script does. The heap keys are read when MicroPython starts, so after changing one, reboot (or soft reset MicroPython with `Ctrl+D` on an empty REPL line). `pause_net_scan` applies right away. To see what they add up to on your board, run `mem_report()` in the REPL - there's more about that on the [MicroPython](08-micropython.md#memory) page.
+
+| Key | Default | What it does |
+|---|---|---|
+| `heap_kb` | `32` (`28` on the OG) | KB of heap MicroPython starts with on a board without PSRAM, 16 to 96. With `heap_grow` on it grows from here, with it off this is the whole heap. If the board can't spare that much at boot it steps down 4 KB at a time and says so on the main port. |
+| `heap_grow` | `true` | Lets the heap take more RAM when a script needs it, and hand it back when a collection finds it empty or on a soft reset. V5 without PSRAM only: with PSRAM the PSRAM is the heap already, and the OG doesn't have the RAM to lend. |
+| `heap_max_kb` | `0` | The most the whole heap may grow to, in KB. `0` means whatever the board can spare, which is everything except 24 KB the firmware keeps for itself (and the editor's 24 KB, below). |
+| `editor_reserve` | `true` | Keeps 24 KB out of the heap's reach so the text editor can always get its buffer. Turn it off and scripts get that RAM; if one has taken it when you open the editor, the editor still opens, in its slower low-memory mode. |
+| `run_boot_py` | `true` | Runs `boot.py` the first time MicroPython starts after power-up (it's looked for in `/python_scripts/` and its `lib`, `modules` and `examples` folders). Turn it off if a `boot.py` is getting in the way. |
+| `pause_net_scan` | `false` | Pauses the background voltage / current scan (the one behind the marching ants and the readings on the OLED) while a script is running, so the scan's ADC taps can't land in the middle of your script's own measurements. It picks back up when the script ends. |
 
 ## Config Help
 

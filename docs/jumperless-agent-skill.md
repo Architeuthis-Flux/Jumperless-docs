@@ -36,8 +36,12 @@ The Jumperless exposes four USB CDC serial interfaces. This skill drives the
 **MicroPython Raw REPL** (port 5) via `scripts/jumperless.py`, which is the
 primary transport for everything below.
 
-The four ports and what each one carries are listed on the
-[Automation overview](07.5-automation.md).
+| Port | macOS suffix | Role |
+|------|--------------|------|
+| 1 | `JLV5port1` | Main terminal, menu, `>` one-liner Python |
+| 3 | `JLV5port3` | Arduino UART passthrough |
+| 5 | `JLV5port5` | MicroPython Raw REPL — **what this skill uses** |
+| 7 | `JLV5port7` | USBSer3 read-only machine backchannel (`:help` YAML, `:gpio`, `:leds`, `:adc`, …) |
 
 - **REPL (port 5) is primary** — `jumperless.py detect/exec/state/fs/guide`.
 - **Port 7 (USBSer3)** is an optional fast, read-only telemetry channel: send
@@ -49,6 +53,27 @@ The four ports and what each one carries are listed on the
   `jumperless.py` against the same board simultaneously — they both want the
   USB port exclusively.
 
+### Sharing ports with the Jumperless desktop app
+
+The OS gives each CDC port to one process, so an open that collides with
+another program fails with `Resource busy` (macOS) / `Access is denied`
+(Windows). The desktop app (`JumperlessWokwiBridge.py`) only ever holds
+**port 1**; port 5 (what this skill uses) and port 7 are always free while it
+runs, so do not ask the user to close it. If you do need port 1 while the app
+is up, take the lease it honours:
+
+```bash
+touch ~/.jumperless_port_lease   # app closes port 1 within ~100 ms; lasts 60 s (touch again to extend)
+# ... use /dev/cu.usbmodemJLV5port1 ...
+rm ~/.jumperless_port_lease      # app reconnects on its own
+```
+
+For a long run, append a `<pid> <label>` line instead (`echo "$$ claude" >>
+~/.jumperless_port_lease`): it lasts while that PID is alive, so a crashed
+tool can't strand the app. A `Resource busy` that survives the lease is a
+holder that ignores it (JumperIDE in a browser, a stray `screen`) — then, and
+only then, ask the user.
+
 ## Non-negotiable behavior
 
 - **You ARE the operator.** Always run commands yourself using the Shell tool. Never tell the user to run `python scripts/jumperless.py ...` — execute it directly. The user should only be asked to perform **physical actions** (place/move parts, press probe/clickwheel).
@@ -58,8 +83,9 @@ The four ports and what each one carries are listed on the
   - After `nodes_clear()` or `set_state()`: wait 50–100 ms.
   - For sensitive measurements (resistance, current), 50 ms minimum. For voltage sweeps, 20 ms per step is usually sufficient.
 - **Always light up the board when asking for physical placement.** Whenever you ask the user to place, move, or remove a component or wire, you MUST run an overlay script first to highlight the target location on the breadboard LEDs, and display the instruction on the OLED. Do not just say "place a resistor at row 5" in text — show them on the board. Clear the overlays once placement is confirmed.
-- Before risky operations, snapshot with `get_state()` and restore if needed.
+- Before risky operations, snapshot with `get_state()` and restore if needed. On a V5, `undo()` / `redo()` (return `True`/`False`) roll back the last change exactly, including the duplicate-path counts that a `get_state()`/`set_state()` round trip loses.
 - Never assume external wiring is known; verify with measurements when uncertain.
+- **Pass every argument positionally.** Almost no function in the `jumperless` module takes keyword arguments: `connect(a, b, duplicates=0)` raises `TypeError`; write `connect(a, b, 0)`. The exceptions are `oled_print()`'s `sep`/`end`/`size`, `oled_add_text()`, `oled_add_shape()` and `usb_audio_setup()`.
 
 ## Full capabilities at a glance
 
@@ -68,24 +94,25 @@ Always keep these in mind — even in the middle of a specific task, a different
 | Capability | Key APIs | When to reach for it |
 |---|---|---|
 | **Virtual wiring** | `connect()`, `disconnect()`, `fast_connect()`, `nodes_clear()` | Any routing change on the crossbar |
-| **Voltage measurement** | `adc_get(ch)` with a channel number 0–7 (0–3 breadboard ±8V, 4 = 0–5V, 5 = probe pad, 7 = probe tip) | Checking node voltages; route `ADC0`–`ADC3` to the node with `connect()` first |
-| **Current measurement** | `ina_get_current(sensor)`, `ina_get_bus_voltage(sensor)` | Put `ISENSE_PLUS`/`ISENSE_MINUS` in series; 2Ω shunt |
-| **Power measurement** | `ina_get_power(sensor)` | Quick power draw check on a rail |
+| **Voltage measurement** | `adc_get(ch)` with a channel number 0–7 (0–3 breadboard ±8V, 4 = 0–5V, 5 = probe pad, 7 = probe tip). `adc_get(ADC0)` raises `ValueError` | Checking node voltages; route `ADC0`–`ADC3` to the node with `connect()` first |
+| **Current measurement** | `ina_get_current(0)`, `ina_get_bus_voltage(0)` | Put `ISENSE_PLUS`/`ISENSE_MINUS` in series; 2Ω shunt. Sensor 0 is the ISENSE shunt; sensor 1 measures DAC0's output current |
+| **Power measurement** | `ina_get_power(0)` | Power through the ISENSE shunt |
 | **Programmable voltage** | `dac_set(ch, v)` — `DAC0`, `DAC1`, `TOP_RAIL`, `BOTTOM_RAIL` (±8V) | Supplying test voltages, driving circuits, sweeps |
 | **Resistance estimation** | DAC + INA + ADC combined (see measurement workflow) | Use adaptive DAC voltage for best accuracy |
 | **Digital I/O** | `gpio_set()`, `gpio_get()`, `gpio_set_dir()`, `gpio_set_pull()` | Driving/reading logic signals on `GPIO_1`–`GPIO_8` |
-| **PWM output** | `pwm(pin, freq, duty)`, `pwm_stop(pin)` | Generating clock/PWM signals |
+| **PWM output** | `pwm(pin, freq_hz, duty)` (duty 0.0–1.0), `pwm_stop(pin)` | Generating clock/PWM signals |
 | **UART passthrough** | `UART_TX`, `UART_RX` nodes (routable) | Talking to Arduino/Nano or serial peripherals |
 | **LED guidance** | `overlay_set()`, `overlay_set_pixel()`, `overlay_clear()` | Visual cues on breadboard; use reduced-brightness colors |
 | **OLED display** | `oled_print()`, `oled_clear()` | Showing measurement results or step instructions |
-| **Probe input** | `probe_read_blocking()`, `probe_button()` | User touching a specific pad, button-gated steps |
+| **Probe input** | `probe_read_blocking()`, `probe_button(True, True)` (waits for a fresh press) | User touching a specific pad, button-gated steps |
 | **Clickwheel** | `clickwheel_get_button()`, `clickwheel_get_position()` | User menu/scroll/confirm interactions |
 | **State snapshot** | `get_state()` / `set_state()` | Bulk save/restore, Wokwi import, batch edits |
-| **Net inspection** | `get_net_info()`, `is_connected()`, `print_nets()` | Debugging unexpected routing |
+| **Net inspection** | `get_net_info()`, `is_connected()` (true only for a direct bridge between the two nodes), `print_nets()` | Debugging unexpected routing |
 | **Filesystem** | `jfs.open()`, `jfs.listdir()`, `jfs.exists()` | Reading/writing files on the device |
 | **Arduino reset** | `arduino_reset()` | Resetting a Nano-header MCU |
 | **Slots** | `nodes_save(slot)`, `switch_slot(slot)` | Storing/recalling circuit configurations |
 | **Context** | `context_get()`, `context_toggle()` | `python` context rolls back on exit; `global` persists |
+| **Parts (identify / test chips)** | `parts_scan()`, `part_identify_chip()`, `part_test()`, `partdb_place()` — see `reference/api/parts.md` | Identifying an unknown part or chip, placing a library part, testing a placed part. Measuring calls lift the wiring on the rows they measure for the call; some power the chip. A scan takes about 30 s: use `--timeout 60` or more. Not yet run on hardware from this skill |
 
 **Think creatively:** If measuring resistance, consider whether INA-based, ADC-based, or mixed approaches suit the range best. If debugging a circuit, you can probe multiple nodes with different ADC channels simultaneously. If a user needs a clock signal, reach for PWM instead of bit-banging GPIO.
 
@@ -139,7 +166,7 @@ soft-reboots into the raw REPL before running your code.
 
 ## Updating a running script
 
-Loop scripts run **on the device** in MicroPython. The host `exec` process exits as soon as it finishes sending the script — the serial port is already free. The MicroPython loop keeps running on the Jumperless itself.
+Loop scripts run **on the device** in MicroPython. The host `exec` process waits for the script to finish, up to `--timeout` seconds, and holds the serial port while it waits. A script that never ends makes `exec` time out: it prints the output received so far, then `Execution timed out`, and exits 1, while the loop keeps running on the Jumperless. For a long-running loop, run `exec` in the background (your agent's background-shell option) or let it time out on purpose.
 
 To stop it and send a new version:
 
@@ -152,7 +179,7 @@ To stop it and send a new version:
 python scripts/jumperless.py exec --file scripts/my_loop.py --timeout 300
 ```
 
-That's it — no process killing needed.
+The earlier `exec` must have exited (timed out or been stopped) first: it holds the port until then.
 
 **3. Start every loop script with a cleanup header.**  
 The interrupted script may have left connections, overlays, or OLED content mid-run. Always reset to a known state at the top:
@@ -165,7 +192,7 @@ oled_clear()
 time.sleep(0.05)   # let crossbar settle after clear
 ```
 
-Background long-running loops with `block_until_ms: 0` so the shell doesn't block waiting for them to finish.
+Run long-running loops in the background with your agent's background-shell option (e.g. Cursor `block_until_ms: 0`, Claude Code `run_in_background`) so the shell doesn't block. This is not a `jumperless.py` option.
 
 ## Settling time patterns
 
@@ -200,7 +227,7 @@ Whenever the user needs to place, move, or remove something physical, **run an o
 
 ### Overlay coordinate system
 
-The LED canvas is rows 1–10, cols 1–30:
+The LED canvas is 10 rows x 30 columns (rows 1–10, cols 1–30):
 
 - **Rows 1–5** = top breadboard half (breadboard rows 1–30)
 - **Rows 6–10** = bottom breadboard half (breadboard rows 31–60)
@@ -211,21 +238,19 @@ The 5 holes A–E in each strip correspond to overlay rows 1–5 (top) or 6–10
 
 ### Placement patterns
 
+Signatures: `overlay_set(name, x, y, height, width, colors)` and `overlay_set_pixel(x, y, color)`. Column (x) comes first, row (y) second. `height` is rows (max 10), `width` is columns (max 30), and `colors` is a list of `height * width` ints (`0xRRGGBB`). `overlay_set` returns the overlay's slot index, or -1 when it is out of range.
+
+`oled_print()` clears the screen on every call at the default size, so put all lines in one call, separated by `\n`.
+
 **Single component / pin — use `overlay_set()` + `oled_print()`:**
 
-Column comes first, row second, in both overlay calls.
-
 ```python
-import time
-
 # Mark a single hole bright red, tell user on OLED
 overlay_set("target_pin", 10, 3, 1, 1, [0xFF2020])   # col 10, row 3, 1 high, 1 wide
 # — or without a name —
 overlay_set_pixel(10, 3, 0xFF2020)
 
-oled_clear()
-oled_print("Place R1 pin 1")
-oled_print("Row 10, top half")
+oled_print("Place R1 pin 1\nRow 10, top half")
 ```
 
 **IC spanning multiple rows — use `overlay_set()` for the body, one pixel per pin:**
@@ -236,9 +261,7 @@ overlay_set("ic_body", 5, 1, 1, 8, [0x203030] * 8)   # col 5, row 1, 1 high, 8 w
 # Pin 1 marker
 overlay_set("ic_pin1", 5, 2, 1, 1, [0xFF2020])
 
-oled_clear()
-oled_print("Place 555 timer")
-oled_print("Pin 1 at row 5")
+oled_print("Place 555 timer\nPin 1 at row 5")
 ```
 
 **Span of rows (e.g. resistor leg to leg):**
@@ -248,7 +271,6 @@ oled_print("Pin 1 at row 5")
 overlay_set("r1_a", 5, 1, 1, 1, [0xFF8000])
 overlay_set("r1_b", 15, 1, 1, 1, [0xFF8000])
 
-oled_clear()
 oled_print("Place R1: row 5 to 15")
 ```
 
@@ -259,7 +281,6 @@ oled_print("Place R1: row 5 to 15")
 # Breadboard row 3 is overlay col 3, 5 holes tall
 overlay_set("remove_wire", 3, 1, 5, 1, [0xFF2020] * 5)
 
-oled_clear()
 oled_print("Remove wire at row 3")
 ```
 
@@ -285,7 +306,7 @@ Choose based on the task, then read only the files needed. But stay aware of the
 
 1. **Connectivity / rewiring**
    - Read: `reference/node-map.md` → `reference/api/connections-routing.md`
-   - Use `fast_connect()` / `fast_disconnect()` for batch operations (skips LED updates)
+   - `fast_connect()` / `fast_disconnect()` reroute immediately with no parallel paths and no net-colour rebuild: expect single-path resistance (~80Ω)
 
 2. **Measurement (V/I/R, sweeps)**
    - Read: `reference/api/measurements-power.md`
@@ -294,7 +315,7 @@ Choose based on the task, then read only the files needed. But stay aware of the
 
 3. **Visual guidance (LEDs, OLED)** — mandatory any time you ask for physical action
    - See "Visual placement guidance" section above for patterns
-   - Read: `reference/api/ui-interaction-system.md` → `scripts/animations.py`
+   - Read: `reference/api/ui-interaction-system.md` → `scripts/animations.py` (helpers take `(row, col)`; upload the file and import it, or paste it into your script)
    - Use reduced-brightness saturated colors (e.g. `0x2020FF`, not `0x0000FF`)
    - `0x000000` = transparent in overlays; always `overlay_clear_all()` after step completes
 
@@ -303,7 +324,7 @@ Choose based on the task, then read only the files needed. But stay aware of the
 
 5. **Guided human-in-the-loop flows**
    - `python scripts/jumperless.py guide --file steps.txt`
-   - One step per line; device shows on OLED and waits for probe button / clickwheel
+   - One step per line; device shows each step on the OLED and waits for one probe-button press. The clickwheel does not advance a step; holding it ~3 s aborts the guide
 
 Only load `reference/api-reference.md` when a task spans multiple API domains.
 For transport/hanging issues, load `reference/repl-runtime-playbook.md`.
@@ -321,7 +342,7 @@ python scripts/jumperless.py exec --file scripts/session.py
 python scripts/jumperless.py fs
 
 # Longer timeout for continuous scripts
-python scripts/jumperless.py exec --file scripts/measureR.py --timeout 60
+python scripts/jumperless.py exec --file measureR.py --timeout 60
 ```
 
 ## Measurement best practices
@@ -361,10 +382,11 @@ else:                  v_set = 4.0
 
 - Crossbar path resistance: ~80Ω with a single path (`connect(a, b, 0)` — the third positional argument is the stacking count); ~20–40Ω with default `connect()` (firmware stacks paths in parallel)
 - ISENSE shunt: 2Ω (ISENSE_PLUS and ISENSE_MINUS are always connected through it)
+- `ina_get_current()` tracks the bus voltage at 0.76 mA/V with no current flowing (measured 2026-10-06); trust it only when the real current is much larger than 0.76 mA x bus volts. Measure small currents as ADC voltage across a known resistor; see `reference/api/measurements-power.md`, "Pitfalls measured on a V5"
 - DAC/rail range: approximately ±8V
-- ADC0–ADC3: ±8V range; ADC4: 5V range; ADC7/PROBE: probe channel
+- `adc_get()` channels: 0–3 ±8V range (route `ADC0`–`ADC3`); 4 = 0–5V (`ADC4`); 5 = probe pad; 7 = probe tip (`ADC7`)
 - Signal bandwidth: ~8MHz through crossbar, ~13MHz 3dB on breadboard
-- Firmware refuses dangerous connections (e.g. TOP_RAIL directly to GND), but silently — `connect()` returns nothing either way, so check with `is_connected()` or `print_nets()`
+- Firmware refuses dangerous connections (e.g. TOP_RAIL directly to GND), but silently — `connect()` returns `None` either way, so check with `is_connected()` or `print_nets()`
 - Firmware cannot see user-placed external wires — always ask or verify
 
 ## Electronics reference
@@ -387,7 +409,7 @@ Increase autonomy as user context indicates experience. For power users and the 
 When measurements don't match expectations:
 
 1. Inspect internal state: `get_state()`, `print_nets()`, `print_bridges()`
-2. Verify specific connections: `is_connected(node1, node2)`
+2. Verify specific connections: `is_connected(node1, node2)` (true only for a direct bridge; for nodes joined through another node compare `get_net_info()` of their nets)
 3. Measure at key nodes using ADC
 4. Consider external factors (misplaced parts, wrong resistor values, additional loads)
 5. Cross-reference with the user's description of physical component placement
@@ -398,7 +420,7 @@ When measurements don't match expectations:
 - Read only the reference files needed for the current workflow.
 - Prefer writing temporary script files over ad-hoc shell-quoted multi-line strings.
 - Return measured results concisely — the user cares about values and conclusions, not pages of planning text.
-- For long-running scripts (continuous monitors, guided flows), use `--timeout` appropriately and `block_until_ms: 0` to background them.
+- For long-running scripts (continuous monitors, guided flows), use `--timeout` appropriately and your agent's background-shell option (e.g. Cursor `block_until_ms: 0`, Claude Code `run_in_background`) to background them.
 
 ## MCP alternative
 
@@ -429,6 +451,7 @@ as canonical: <https://docs.jumperless.org/09.5-micropythonAPIreference/>.
 - Measurement helpers (device-side): `scripts/measurements.py`
 - Resistance measurement scratch: `measureR.py`
 - LED/OLED animation helpers: `scripts/animations.py`
+- Parts library, placement and part tester: `reference/api/parts.md`
 - Progressive routing map: `reference/progressive-disclosure-map.md`
 - REPL/runtime playbook: `reference/repl-runtime-playbook.md`
 - Full deep guide: `reference/deep-dive/full-skill-guide.md`
