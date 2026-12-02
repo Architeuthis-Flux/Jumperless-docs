@@ -77,6 +77,7 @@ extra_css: [extra.css, overrides.css]
 extra_javascript:
   - https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js
   - mermaid-init.js
+  - tabs.js
   - embed/find-me-dock.js
   - embed/stl-viewer.js
 
@@ -85,6 +86,9 @@ markdown_extensions:
   - admonition
   - md_in_html
   - pymdownx.details
+  # Content tabs (=== "Name"). The readthedocs theme has no styles for them: see overrides.css and tabs.js
+  - pymdownx.tabbed:
+      alternate_style: true
   # Heading IDs = text before '(' only (e.g. gpio_set, connect) so JumperIDE and links can target #gpio_set
   - markdown.extensions.toc:
       slugify: !!python/name:slugify_headings.slugify_name_only

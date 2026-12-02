@@ -10,6 +10,10 @@ connects a row with no part in it, a part sits in a row its text never names,
 two legs want the same hole, or a picture's alt text names a row with nothing
 in it.
 
+It also holds each project's two tabs together: the Probe tab's script has to
+be the MicroPython one with its nodes_clear() and connect() lines taken out,
+and the Probe tab needs one tap step per connect(), on the same pad and row.
+
 The board (sizes, spacing, greys) is render_board()'s in JumperlOS
 test/hil/docs_bench/bench.py, so these line up with the captures in
 assets/verify. The row colours here only tell the nets apart, the board picks
@@ -151,13 +155,14 @@ def tact(a, b, since):
 
 
 def pot(row, since):
-    legs = [(row, 2), (row + 1, 2), (row + 2, 2)]
-    x1, x2, y = cx(row) - 11, cx(row + 2) + 11, cy(row, 2)
-    body = ('<rect x="%s" y="%s" width="%s" height="46" rx="4" fill="#2a66c9" stroke="#9cc1ff"/>' % (n(x1), n(y - 36), n(x2 - x1))
-            + '<circle cx="%s" cy="%s" r="12" fill="#e9eef5" stroke="#1b3f80"/>' % (n(cx(row + 1)), n(y - 18))
-            + '<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#1b3f80" stroke-width="2.4" stroke-linecap="round"/>' % (
-                n(cx(row + 1) - 7), n(y - 23), n(cx(row + 1) + 7), n(y - 13))
-            + tag(x2 + 6, y - 15, "10k pot"))
+    """The usual panel pot: 3 legs, 2 rows apart."""
+    legs = [(row, 3), (row + 2, 3), (row + 4, 3)]
+    x1, x2, y, mid = cx(row) - 14, cx(row + 4) + 14, cy(row, 3), cx(row + 2)
+    body = ('<rect x="%s" y="%s" width="%s" height="80" rx="6" fill="#2a66c9" stroke="#9cc1ff"/>' % (n(x1), n(y - 68), n(x2 - x1))
+            + '<circle cx="%s" cy="%s" r="22" fill="#e9eef5" stroke="#1b3f80"/>' % (n(mid), n(y - 38))
+            + '<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#1b3f80" stroke-width="3" stroke-linecap="round"/>' % (
+                n(mid - 13), n(y - 47), n(mid + 13), n(y - 29))
+            + tag(x2 + 6, y - 35, "10k pot"))
     return Part("pot", legs, body, since)
 
 
@@ -165,8 +170,8 @@ def disc(a, b, label, fill, stroke, mark=""):
     """A small round 2-leg part sitting over its legs."""
     (ax, ay), (bx, by) = pt(a), pt(b)
     mx = (ax + bx) / 2
-    body = ('<circle cx="%s" cy="%s" r="11" fill="%s" stroke="%s"/>' % (n(mx), n(ay), fill, stroke)
-            + mark.replace("MX", n(mx)).replace("MY", n(ay)) + tag(mx - 16, ay + 3, label, "end"))
+    body = (lead((ax, ay), (bx, by)) + '<circle cx="%s" cy="%s" r="11" fill="%s" stroke="%s"/>' % (n(mx), n(ay), fill, stroke)
+            + mark.replace("MX", n(mx)).replace("MY", n(ay)) + tag(ax - 8, ay + 3, label, "end"))
     return Part(label, [a, b], body)
 
 
@@ -216,15 +221,55 @@ def read_page():
         m = re.match(r"(\d+)\. (.*)", sec)
         if not m:
             continue
-        setup, code = sec.split("```jython\n")[0], sec.split("```jython\n")[1].split("```")[0]
+        setup = sec.split('=== "Probe"')[0]
+        probe, code = tab(sec, "Probe"), fenced(tab(sec, "MicroPython"))
         img = re.search(r"!\[([^\]]*)\]\(assets/projects/(project-\d\d\.svg)\)", setup)
         assert img and img.group(2) == "project-%02d.svg" % int(m.group(1)), "project %s: no picture line" % m.group(1)
         rail = re.search(r"dac_set\(TOP_RAIL, ([\d.]+)\)", code)
         out[int(m.group(1))] = dict(
             title=m.group(2).strip(), setup=setup[: img.start()], alt=img.group(1), file=img.group(2),
             connects=[(node, int(row)) for node, row in re.findall(r"connect\((\w+), (\d+)\)", code)],
-            rail=float(rail.group(1)) if rail else None)
+            rail=float(rail.group(1)) if rail else None, code=code, probe=probe)
     return out
+
+
+def tab(sec, name):
+    """One tab's contents, with the tab's indent taken off."""
+    body = sec.split('=== "%s"\n' % name)[1]
+    lines = []
+    for line in body.split("\n"):
+        if line.strip() and not line.startswith("    "):
+            break
+        lines.append(line[4:])
+    return "\n".join(lines)
+
+
+def fenced(text_):
+    return text_.split("```jython\n")[1].split("```")[0]
+
+
+def tap_step(node, row, inputs):
+    """How Getting Started says to make this connection with the probe."""
+    if node.startswith("GPIO_"):
+        g = node[5:]
+        return "Tap the `GPIO` pad, then the %s side of the `%s` (%s), then `row %d`." % (
+            "left" if g in inputs else "right", g, "input" if g in inputs else "output", row)
+    if node == "GND":
+        return "Tap `row %d`, then a rail's `-` pad." % row
+    if node == "TOP_RAIL":
+        return "Tap the top rail's `+` pad, then `row %d`." % row
+    return "Tap the `ADC` pad, then the `%s`, then `row %d`." % (node[3:], row)
+
+
+def check_tabs(num, proj):
+    where = "project %d (%s)" % (num, proj["title"])
+    kept = [l for l in proj["code"].split("\n") if l.strip() != "nodes_clear()" and not l.strip().startswith("connect(")]
+    want = re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip("\n") + "\n"
+    assert fenced(proj["probe"]) == want, where + ": the Probe tab's script isn't the MicroPython one minus its wiring"
+    inputs = set(re.findall(r"gpio_set_dir\((\d), False\)", proj["code"]))
+    steps = re.findall(r"^\d+\. (Tap .*)$", proj["probe"], re.M)
+    assert steps == [tap_step(node, row, inputs) for node, row in proj["connects"]], where + ": the Probe tab's taps don't match the connect() lines"
+    assert "nodes_clear" not in fenced(proj["probe"]) and "1. Clear the last project's connections" in proj["probe"], where + ": the Probe tab has to clear by hand"
 
 
 def check(num, proj, parts):
@@ -305,7 +350,7 @@ def main():
     button = lambda: tact(28, 30, since=2)
     knob = lambda: pot(40, since=5)
     buzzer = lambda: piezo(25, since=7)
-    divider = lambda: resistor((41, 4), (42, 0), "10k", "right")
+    divider = lambda: resistor((42, 4), (44, 0), "10k", "right")
     lights = lambda: led_circuit(10, "red", "red") + led_circuit(15, "yellow", "yellow") + led_circuit(20, "green", "green")
     PROJECTS = {
         1: led_circuit(10),
@@ -313,20 +358,21 @@ def main():
         3: led_circuit(10),
         4: lights(),
         5: [knob()],
-        6: led_circuit(10) + [photoresistor((40, 1), (41, 1)), divider()],
+        6: led_circuit(10) + [photoresistor((40, 1), (42, 1)), divider()],
         7: [buzzer()],
         8: led_circuit(10) + [knob()],
         9: led_circuit(10) + [button()],
         10: [buzzer(), knob()],
         11: lights(),
         12: [rgb_led(3)] + [resistor((r, 4), (r + 30, 0), "330Ω", side) for r, side in ((3, "left"), (5, "none"), (6, "right"))],
-        13: [thermistor((40, 1), (41, 1)), divider()],
+        13: [thermistor((40, 1), (42, 1)), divider()],
         14: [resistor((45, 0), (46, 4), "10k"), capacitor((46, 1), (47, 1))],
         15: [resistor((10, 0), (11, 4), "10k"), diode((11, 0), (12, 4))],
     }
     assert set(PROJECTS) == set(page), "projects on the page: %s, placed here: %s" % (sorted(page), sorted(PROJECTS))
     for num in sorted(page):
         check(num, page[num], PROJECTS[num])
+        check_tabs(num, page[num])
     for num in sorted(page):
         draw(num, page[num], PROJECTS[num])
     print("wrote %d pictures to %s" % (len(page), os.path.relpath(HERE)))

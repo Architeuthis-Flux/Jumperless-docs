@@ -71,3 +71,61 @@ img.btn {
 .rst-content .wrap-table table th {
   white-space: normal;
 }
+
+/* Content tabs (pymdownx.tabbed, alternate_style). The radio inputs stay in
+   the page, only hidden from view, so Tab and the arrow keys still reach
+   them. Up to 4 tabs in a set. */
+.rst-content .tabbed-set {
+  position: relative;
+  margin: 1em 0 1.4em 0;
+}
+.rst-content .tabbed-set > input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+.rst-content .tabbed-labels {
+  display: flex;
+  gap: 4px;
+  border-bottom: 2px solid #46b3a9;
+}
+.rst-content .tabbed-labels > label {
+  margin: 0;
+  padding: 0.4em 1.1em;
+  cursor: pointer;
+  font-weight: 700;
+  border-radius: 6px 6px 0 0;
+  /* the theme's own label colour is dark: say both, or the unpicked tab disappears */
+  color: #d6d9de;
+  background: rgba(70, 179, 169, 0.16);
+}
+.rst-content .tabbed-labels > label:hover {
+  color: #ffffff;
+  background: rgba(70, 179, 169, 0.30);
+}
+.rst-content .tabbed-content > .tabbed-block {
+  display: none;
+  padding-top: 0.9em;
+}
+.rst-content .tabbed-set > input:nth-child(1):checked ~ .tabbed-labels > :nth-child(1),
+.rst-content .tabbed-set > input:nth-child(2):checked ~ .tabbed-labels > :nth-child(2),
+.rst-content .tabbed-set > input:nth-child(3):checked ~ .tabbed-labels > :nth-child(3),
+.rst-content .tabbed-set > input:nth-child(4):checked ~ .tabbed-labels > :nth-child(4) {
+  background: #46b3a9;
+  color: #101216;
+}
+.rst-content .tabbed-set > input:nth-child(1):focus-visible ~ .tabbed-labels > :nth-child(1),
+.rst-content .tabbed-set > input:nth-child(2):focus-visible ~ .tabbed-labels > :nth-child(2),
+.rst-content .tabbed-set > input:nth-child(3):focus-visible ~ .tabbed-labels > :nth-child(3),
+.rst-content .tabbed-set > input:nth-child(4):focus-visible ~ .tabbed-labels > :nth-child(4) {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+.rst-content .tabbed-set > input:nth-child(1):checked ~ .tabbed-content > :nth-child(1),
+.rst-content .tabbed-set > input:nth-child(2):checked ~ .tabbed-content > :nth-child(2),
+.rst-content .tabbed-set > input:nth-child(3):checked ~ .tabbed-content > :nth-child(3),
+.rst-content .tabbed-set > input:nth-child(4):checked ~ .tabbed-content > :nth-child(4) {
+  display: block;
+}
