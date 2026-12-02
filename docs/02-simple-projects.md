@@ -751,25 +751,7 @@ Physical setup: leave the LEDs where project 4 put them, red in `row 10`, `11` a
     8. Tap `row 22`, then a rail's `-` pad.
     9. Click `Connect` again to go back to idle.
 
-    This one doesn't need a script, the counter in the GPIO menu drives the same 3 pins from the click wheel:
-
-    1. With the probe idle, tap `row 10` to highlight it. The OLED should show `GPIO 1 out` and its level, with an `options?` tag.
-
-        ![the OLED showing GPIO 1 out on a row, LOW, with the options? tag](assets/verify/gpio-oled-options-card.png)
-
-    2. While the tag is showing, press `Remove` on the probe (or `click` the wheel) and the pin's options open. Turn to `BCD`.
-
-        ![the options for a GPIO, on BCD, with the current count](assets/verify/gpio-oled-options-bcd.png)
-
-    3. `Click`. The OLED shows the pins across the top with their levels under them, and the count.
-
-        ![the counter: the pins across the top, their levels under them, and the count](assets/verify/gpio-oled-counter.png)
-
-    4. Turn the wheel. Clockwise counts up, and the 3 LEDs follow. `Click` or `hold` to leave.
-
-    Those 3 screens are from the [GPIO](05.7-gpio.md#the-counter) page, where the counter had 5 pins, so yours shows `GPIO 1` to `3` and counts 0 to 7. `Click` > `GPIO` > `BCD Counter` > `Count` gets to the same place from the menu. If it counts on some other pins, `GPIO` > `BCD Counter` > `Range` > `Routed` sets it to the ones you just connected.
-
-    Or run this, and it counts by itself:
+    Then run this:
 
     ```jython
     for pin in [1, 2, 3]:
@@ -821,7 +803,25 @@ Physical setup: leave the LEDs where project 4 put them, red in `row 10`, `11` a
         time.sleep(1)
     ```
 
-The LEDs should count from 0 to 7 in binary, one step a second, with red worth 1, yellow worth 2 and green worth 4. [The counter](05.7-gpio.md#the-counter) on the GPIO page does this from the click wheel with no script, and `GPIO 1` is the lowest bit there too.
+The LEDs should count from 0 to 7 in binary, one step a second, with red worth 1, yellow worth 2 and green worth 4.
+
+You can also do this one with no script at all. Once the 3 `GPIO`s are connected (the taps in the `Probe` tab, or run the `MicroPython` script and stop it, the connections stay), the counter in the GPIO menu drives the same pins from the click wheel:
+
+1. With the probe idle, tap `row 10` to highlight it. The OLED should show `GPIO 1 out` and its level, with an `options?` tag.
+
+    ![the OLED showing GPIO 1 out on a row, LOW, with the options? tag](assets/verify/gpio-oled-options-card.png)
+
+2. While the tag is showing, press `Remove` on the probe (or `click` the wheel) and the pin's options open. Turn to `BCD`.
+
+    ![the options for a GPIO, on BCD, with the current count](assets/verify/gpio-oled-options-bcd.png)
+
+3. `Click`. The OLED shows the pins across the top with their levels under them, and the count.
+
+    ![the counter: the pins across the top, their levels under them, and the count](assets/verify/gpio-oled-counter.png)
+
+4. Turn the wheel. Clockwise counts up, and the 3 LEDs follow. `Click` or `hold` to leave.
+
+Those 3 screens are from the [GPIO](05.7-gpio.md#the-counter) page, where the counter had 5 pins, so yours shows `GPIO 1` to `3` and counts 0 to 7 (`GPIO 1` is the lowest bit there too). `Click` > `GPIO` > `BCD Counter` > `Count` gets to the same place from the menu. If it counts on some other pins, `GPIO` > `BCD Counter` > `Range` > `Routed` sets it to the ones you just connected.
 
 Go further:
 
