@@ -428,6 +428,39 @@ ADC_SHOWS = {5: _up + _up[-2:0:-1], 8: _up + _up[-2:0:-1], 10: _up + _up[-2:0:-1
 LED_SHOWS[8] = ([v / 3.3 for v in ADC_SHOWS[8]], SWEEP, True)                        # the LED dims with the same sweep as the knob
 
 
+def draw_counter():
+    """project-11-counter.svg: the GPIO menu's counter on the OLED going 0 to 7, a second a count, as the
+    board drew it, and under it the 3 rows' LEDs and the 3 LEDs on them at the same counts."""
+    c = CAPTURES["counter"]
+    P, M, DUR = 5, 24, len(c["oled"])                  # OLED pixel pitch, margin, seconds for a lap (1 s a count)
+    w, h = 688, 2 * 10 + 32 * P + 150
+    o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="%s" role="img">' % (w, h, w, h, FONT),
+         "<title>The counter on the OLED counting from 0 to 7, with the LEDs on GPIO 1, 2 and 3 following it</title>",
+         '<rect width="%d" height="%d" fill="%s"/>' % (w, h, BG),
+         '<rect x="%d" y="10" width="%d" height="%d" rx="4" fill="#08080a"/>' % (M - 10, 128 * P + 20, 32 * P)]
+    for k, hx_ in enumerate(c["oled"]):
+        buf, d = bytes.fromhex(hx_), []
+        for y in range(32):                            # each lit pixel, a little smaller than its pitch like the panel's dots
+            for x in range(128):
+                if (buf[(y // 8) * 128 + x] >> (y % 8)) & 1:
+                    d.append("M%d %dh4v4h-4z" % (M + x * P, 10 + y * P))
+        o.append('<path fill="#aad7ff" visibility="hidden" d="%s">%s</path>' % (
+            "".join(d), fade("visibility", ["visible" if i == k else "hidden" for i in range(DUR)], DUR, False)))
+    y0 = 10 + 32 * P + 28
+    for i, (colour, name, row) in enumerate((("red", "GPIO 1", 10), ("yellow", "GPIO 2", 15), ("green", "GPIO 3", 20))):
+        x = 150 + i * 190
+        for led_ in range(5):                          # that row's 5 LEDs, as the board had them at each count
+            o.append(cell(x, y0 + led_ * VP, [shown(c["rows"][k][i][led_]) for k in range(DUR)], DUR))
+        on = [n(float((k >> i) & 1)) for k in range(DUR)]
+        gx, gy = x + 52, y0 + 2 * VP + S / 2
+        o.append('<circle cx="%s" cy="%s" r="24" fill="%s" opacity="0">%s</circle>' % (n(gx), n(gy), LED_FILL[colour], fade("opacity", [n(float(v) * 0.38) for v in on], DUR, False)))
+        o.append('<circle cx="%s" cy="%s" r="14" fill="%s" stroke="#ffffff" stroke-opacity="0.45"/>' % (n(gx), n(gy), LED_OFF[colour]))
+        o.append('<circle cx="%s" cy="%s" r="14" fill="%s" opacity="0">%s</circle>' % (n(gx), n(gy), LED_FILL[colour], fade("opacity", on, DUR, False)))
+        o.append(text(x + 26, y0 + 5 * VP + 16, "%s, row %d" % (name, row), "#d6d9de", 11, "middle"))
+    o.append("</svg>\n")
+    open(os.path.join(HERE, "project-11-counter.svg"), "w", encoding="utf-8").write("\n".join(o))
+
+
 def main():
     page = read_page()
     button = lambda: tact(28, 30, since=2)
@@ -458,7 +491,8 @@ def main():
         check_tabs(num, page[num])
     for num in sorted(page):
         draw(num, page[num], PROJECTS[num])
-    print("wrote %d pictures to %s" % (len(page), os.path.relpath(HERE)))
+    draw_counter()
+    print("wrote %d pictures and the counter to %s" % (len(page), os.path.relpath(HERE)))
 
 
 if __name__ == "__main__":

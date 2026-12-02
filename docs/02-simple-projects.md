@@ -817,11 +817,11 @@ You can also do this one with no script at all. Once the 3 `GPIO`s are connected
 
 3. `Click`. The OLED shows the pins across the top with their levels under them, and the count.
 
-    ![the counter: the pins across the top, their levels under them, and the count](assets/verify/gpio-oled-counter.png)
+    ![the counter on the OLED counting from 0 to 7, with the 3 rows and the LEDs on them following](assets/projects/project-11-counter.svg)
 
 4. Turn the wheel. Clockwise counts up, and the 3 LEDs follow. `Click` or `hold` to leave.
 
-Those 3 screens are from the [GPIO](05.7-gpio.md#the-counter) page, where the counter had 5 pins, so yours shows `GPIO 1` to `3` and counts 0 to 7 (`GPIO 1` is the lowest bit there too). `Click` > `GPIO` > `BCD Counter` > `Count` gets to the same place from the menu. If it counts on some other pins, `GPIO` > `BCD Counter` > `Range` > `Routed` sets it to the ones you just connected.
+The first 2 screens are from the [GPIO](05.7-gpio.md#the-counter) page (another pin, another count). The counter is this project's own, with the rows and LEDs under it at each count (`GPIO 1` is the lowest bit). `Click` > `GPIO` > `BCD Counter` > `Count` gets to the same place from the menu. If it counts on some other pins, `GPIO` > `BCD Counter` > `Range` > `Routed` sets it to the ones you just connected.
 
 Go further:
 
