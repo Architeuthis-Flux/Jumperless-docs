@@ -16,11 +16,18 @@ The ones that print something also put it on the [OLED](04-oled.md) with `oled_p
 
 The row numbers here are just examples. If you put a part somewhere else, change the matching row numbers in the script, or tap that row instead. Rows 1 to 30 are the top half of the breadboard and 31 to 60 are the bottom half, so `row 30` and `row 31` are at opposite corners, and `row 25` and `row 55` are straight across the middle gap from each other.
 
-The picture in each project shows where the parts go and which rows get connected. The colors are only there to tell the connections apart, the board picks its own.
+The picture in each project shows where the parts go and which rows get connected, with the LEDs the way a real board showed them while it ran that script. Rows on `GND` and the rails are animated, a `GPIO` row is red while it's high and green while it's low, and an `ADC` row goes from green at 0V toward red as the voltage comes up.
+
+The part values are loose. Most projects have a "Don't have these parts?" box with the range that works and what else you can use.
 
 ## 1. Blink an LED
 
 Parts: an LED and a resistor (330Ω or anything close).
+
+??? note "Don't have these parts?"
+    - The resistor can be anything from about 100Ω to 1k, it only sets how bright the LED is.
+    - Or leave it out. Every connection the Jumperless makes goes through its crossbar switches, and their resistance is enough to limit an LED on a 3.3V `GPIO` by itself. Put the LED in `row 11` and `row 12` as usual and connect `GPIO 1` to `row 11` instead of `row 10`.
+    - Any color of LED works. Blue and white ones are dimmer at 3.3V.
 
 Physical setup:
 
@@ -70,6 +77,10 @@ Physical setup:
 ## 2. Button Turns an LED On
 
 Parts: the LED and resistor from project 1, and a tact switch.
+
+??? note "Don't have these parts?"
+    - Any pushbutton or switch works. One with 2 legs goes in `row 28` and `row 30`.
+    - No switch at all: put one end of a wire in `row 30` and touch the other end to `row 28`.
 
 Physical setup:
 
@@ -187,6 +198,10 @@ The LED should fade up and back down every 2 seconds. The `finally` is there bec
 
 Parts: 3 LEDs and 3 resistors.
 
+??? note "Don't have these parts?"
+    - Any 3 LEDs work, they don't have to be red, yellow and green.
+    - The resistors are the same as in project 1: anything from about 100Ω to 1k, or none.
+
 Physical setup:
 
 1. Red LED: the one from project 1, still in `row 10`, `11` and `12`.
@@ -251,6 +266,10 @@ The LEDs should go red, green, yellow and around again like a traffic light.
 
 Parts: a 10k potentiometer.
 
+??? note "Don't have these parts?"
+    - Any pot from 1k up works (10k, 50k, 100k, whatever). The value doesn't matter because all it does is divide the 3.3V.
+    - A small trimmer with its legs right next to each other goes in `row 40`, `41` and `42`. Change the 42 and 44 in the script to 41 and 42, or tap those rows instead.
+
 Physical setup:
 
 1. Put one outside leg in `row 40`.
@@ -305,6 +324,10 @@ Turning the knob should print a voltage from about 0V to about 3.3V.
 ## 6. Simple Night Light
 
 Parts: the LED and resistor from project 1, a photoresistor, and a 10k resistor.
+
+??? note "Don't have these parts?"
+    - The 10k can be anything from about 1k to 100k. It sets where the reading sits in your room's light, so if the LED never switches, try another resistor or change the 1.5 in the script.
+    - No photoresistor: leave the pot from project 5 in. It's on the same 3 rows, and turning it past 1.5V switches the LED.
 
 Physical setup:
 
@@ -369,6 +392,10 @@ The LED should turn on when you cover the photoresistor with your finger. If it 
 ## 7. Beep a Piezo
 
 Parts: a passive piezo buzzer, a piezo disc, or a small speaker.
+
+??? note "Don't have these parts?"
+    - A passive buzzer, a piezo disc, a small speaker or an old earbud all work.
+    - It doesn't have to go across the gap. Any 2 rows work if you change the 25 and 55 in the script, or tap those rows instead.
 
 Physical setup: put it across the middle gap, with one leg in `row 25` and the other in `row 55`.
 
@@ -479,6 +506,33 @@ Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and put t
     ```
 
 The LED should follow the knob from off to full brightness. The `min()` and `max()` are there because a reading can come out slightly under 0V or over 3.3V, and `pwm_set_duty_cycle()` stops the script with a `ValueError` for anything outside 0 to 1.
+
+(This is kinda a stupid way to dim an LED. It's here to show an `ADC` reading driving PWM, the way you'd actually do it is in the box below.)
+
+??? note "The sane way: the pot in series with the LED"
+    A pot is a variable resistor, so it can sit between the rail and the LED and dim it by itself, with no script running. Same parts in the same places, `row 44` just isn't connected to anything.
+
+    === "Probe"
+
+        1. Clear the last project's connections (`x` in the terminal, or `click` > `Slots` > `Clear`).
+        2. `Click` > `Rails` > `Top`, turn until it says 3.3, and `click`.
+        3. Click `Connect` on the probe.
+        4. Tap the top rail's `+` pad, then `row 40`.
+        5. Tap `row 42`, then `row 10`.
+        6. Tap `row 12`, then a rail's `-` pad.
+        7. Click `Connect` again to go back to idle.
+
+    === "MicroPython"
+
+        ```jython
+        nodes_clear()
+        dac_set(TOP_RAIL, 3.3)
+        connect(TOP_RAIL, 40)
+        connect(42, 10)
+        connect(GND, 12)
+        ```
+
+    Turning the knob should dim the LED from full brightness to barely lit, and it keeps working after the script ends because the connections stay. Most of the change is at one end of a 10k pot, a 1k one spreads it out more.
 
 ## 9. Count Button Presses
 
@@ -614,6 +668,8 @@ Physical setup: leave the piezo in `row 25` and `row 55`, and the pot in `row 40
 
 Turning the knob should sweep the tone from 200Hz to 2kHz. Swap the pot for the photoresistor and 10k resistor from project 6 (same rows) and the pitch follows the light instead.
 
+The [stylophone](08.5-examples.md#interactive) example plays notes on the same piezo from the probe's pads, with nothing to move.
+
 ## 11. Count in Binary
 
 Parts: the 3 LEDs and 3 resistors from project 4.
@@ -634,7 +690,25 @@ Physical setup: leave the LEDs where project 4 put them, red in `row 10`, `11` a
     8. Tap `row 22`, then a rail's `-` pad.
     9. Click `Connect` again to go back to idle.
 
-    Then run this:
+    This one doesn't need a script, the counter in the GPIO menu drives the same 3 pins from the click wheel:
+
+    1. With the probe idle, tap `row 10` to highlight it. The OLED should show `GPIO 1 out` and its level, with an `options?` tag.
+
+        ![the OLED showing GPIO 1 out on a row, LOW, with the options? tag](assets/verify/gpio-oled-options-card.png)
+
+    2. While the tag is showing, press `Remove` on the probe (or `click` the wheel) and the pin's options open. Turn to `BCD`.
+
+        ![the options for a GPIO, on BCD, with the current count](assets/verify/gpio-oled-options-bcd.png)
+
+    3. `Click`. The OLED shows the pins across the top with their levels under them, and the count.
+
+        ![the counter: the pins across the top, their levels under them, and the count](assets/verify/gpio-oled-counter.png)
+
+    4. Turn the wheel. Clockwise counts up, and the 3 LEDs follow. `Click` or `hold` to leave.
+
+    Those 3 screens are from the [GPIO](05.7-gpio.md#the-counter) page, where the counter had 5 pins, so yours shows `GPIO 1` to `3` and counts 0 to 7. `Click` > `GPIO` > `BCD Counter` > `Count` gets to the same place from the menu. If it counts on some other pins, `GPIO` > `BCD Counter` > `Range` > `Routed` sets it to the ones you just connected.
+
+    Or run this, and it counts by itself:
 
     ```jython
     for pin in [1, 2, 3]:
@@ -691,6 +765,11 @@ The LEDs should count from 0 to 7 in binary, one step a second, with red worth 1
 ## 12. Fade an RGB LED
 
 Parts: a common cathode RGB LED and 3 resistors (330Ω or anything close).
+
+??? note "Don't have these parts?"
+    - 3 separate LEDs do the same job: long legs in `row 3`, `5` and `6`, and all 3 short legs in `row 4`.
+    - The resistors are the same as in project 1: anything from about 100Ω to 1k, or none (then connect the `GPIO`s to `row 3`, `5` and `6`).
+    - A common anode RGB LED (longest leg is `+`) needs `row 4` on the top rail at 3.3V instead of `GND`, and then the levels are upside down: 0 is full brightness.
 
 Physical setup:
 
@@ -769,6 +848,10 @@ The LED should drift from red to green to blue and back to red, about 6 seconds 
 
 Parts: a 10k NTC thermistor and a 10k resistor.
 
+??? note "Don't have these parts?"
+    - A thermistor of another value works if you change the numbers at the top of the script: `NOMINAL` is its resistance at 25C, and `FIXED` is the resistor next to it (use one close to `NOMINAL`).
+    - No thermistor: the pot from project 5 on the same rows lets you turn the "temperature" by hand, which at least shows the math working.
+
 Physical setup:
 
 1. Take the pot out and put the thermistor between `row 40` and `row 42` (where the photoresistor was in project 6).
@@ -832,6 +915,10 @@ It should print the room's temperature in Celsius, and climb when you pinch the 
 ## 14. Time a Capacitor
 
 Parts: a 10k resistor and an electrolytic capacitor, anything from 10µF to 100µF.
+
+??? note "Don't have these parts?"
+    - Other capacitors work if you change the resistor so the two multiplied together come to between about 0.1 and 1 second: 1µF wants 100k, 1000µF wants 1k. Set `RESISTOR` in the script to whatever you used.
+    - A capacitor with no stripe (ceramic or film) can go in either way round.
 
 Physical setup:
 
@@ -898,6 +985,10 @@ Every lap it empties the capacitor for 5 seconds, then times how long `GPIO 1` t
 ## 15. Measure a Diode
 
 Parts: a 10k resistor and a diode (a 1N4148, a 1N4007, or any LED).
+
+??? note "Don't have these parts?"
+    - Any diode works, and so does any LED, or the base and emitter legs of a transistor.
+    - The 10k can be anything from 1k to 100k. A smaller one pushes more current through the diode and the reading comes up a little.
 
 Physical setup:
 

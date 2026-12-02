@@ -16,16 +16,24 @@ and the Probe tab needs one tap step per connect(), on the same pad and row.
 
 The board (sizes, spacing, greys) is render_board()'s in JumperlOS
 test/hil/docs_bench/bench.py, so these line up with the captures in
-assets/verify. The row colours here only tell the nets apart, the board picks
-its own. The leading underscore keeps this file out of the built site
-(exclude_docs in mkdocs.yml).
+assets/verify. What the LEDs show is not made up here: _captures.json holds
+what a real V5 showed while it ran each project's script (one loop of every
+connected row's animation, and the 4 rail strips), and the pictures replay it.
+Two things in the pictures were put together from those captures and not
+recorded as they stand, because no parts were in the board: the ADC row
+following the knob in the pot projects, and the ADC row's colour in the
+thermistor and diode projects. Both use the voltage-to-colour table in the
+same file, which was measured on the board. The leading underscore keeps this
+file and _captures.json out of the built site (exclude_docs in mkdocs.yml).
 """
+import json
 import math
 import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "..", "..", "02-simple-projects.md")
+CAPTURES = json.load(open(os.path.join(HERE, "_captures.json"), encoding="utf-8"))
 
 # --- the board, as bench.py draws it ----------------------------------------
 W, H = 688, 468
@@ -34,12 +42,26 @@ TOP_Y, BOT_Y, VP = 90, 214, 20    # first hole's y in each half, hole pitch
 BG, OFF, DIM = "#101216", "#2e3238", "#969696"
 FONT = "Menlo, Consolas, 'DejaVu Sans Mono', monospace"
 
-NETS = {  # node on the page -> (name in the legend, colour)
-    "GPIO_1": ("GPIO 1", "#e83ad6"), "GPIO_2": ("GPIO 2", "#2f8bff"),
-    "GPIO_3": ("GPIO 3", "#19c8d4"), "GPIO_5": ("GPIO 5", "#a37bff"),
-    "GND": ("GND", "#27b84c"), "TOP_RAIL": ("top rail", "#ffa014"),
-    "ADC0": ("ADC 0", "#f2d21b"),
+NETS = {  # node on the page -> its name under the picture
+    "GPIO_1": "GPIO 1", "GPIO_2": "GPIO 2", "GPIO_3": "GPIO 3", "GPIO_5": "GPIO 5",
+    "GND": "GND", "TOP_RAIL": "top rail", "ADC0": "ADC 0",
 }
+FULL = 26.0     # the brightest an ordinary lit LED gets in the captures (the board runs them dim)
+STEP = 0.1      # seconds between captured frames
+
+
+def shown(raw):
+    """A captured RRGGBB as a screen colour: undo the LED's gamma and bring FULL up to bright,
+    the way bench.py does for the captures in assets/verify. An LED that is off stays the board's grey."""
+    rgb = [int(raw[k:k + 2], 16) for k in (0, 2, 4)]
+    if max(rgb) < 2:
+        return OFF
+    return "#%02x%02x%02x" % tuple(min(255, int(235 * (v / FULL) ** (1 / 2.2))) for v in rgb)
+
+
+def adc_colour(volts):
+    """What an ADC row showed at this voltage (the nearest step of the measured table)."""
+    return min(CAPTURES["adc"], key=lambda e: abs(e[0] - volts))[1]
 
 
 def cx(row):
@@ -59,8 +81,12 @@ def n(v):
 
 
 # --- drawing ----------------------------------------------------------------
-def cell(x, y, fill):
-    return '<rect x="%s" y="%s" width="%d" height="%d" rx="3" fill="%s"/>' % (n(x), n(y), S, S, fill)
+def cell(x, y, fill, dur=None, smooth=False):
+    """One LED. fill is a colour, or the colours it steps through in dur seconds, over and over."""
+    if isinstance(fill, str) or len(set(fill)) == 1:
+        return '<rect x="%s" y="%s" width="%d" height="%d" rx="3" fill="%s"/>' % (n(x), n(y), S, S, fill if isinstance(fill, str) else fill[0])
+    return ('<rect x="%s" y="%s" width="%d" height="%d" rx="3" fill="%s"><animate attributeName="fill" dur="%ss" repeatCount="indefinite"%s values="%s"/></rect>'
+            % (n(x), n(y), S, S, fill[0], n(dur), "" if smooth else ' calcMode="discrete"', ";".join(fill)))
 
 
 def text(x, y, s, fill=DIM, size=10, anchor="start", weight="normal"):
@@ -128,6 +154,8 @@ def diode(anode, cathode):
     return Part("diode", [anode, cathode], axial(anode, cathode, 24, inner) + tag((ax + bx) / 2 + 11, (ay + by) / 2 + 3, "diode"))
 
 
+SWEEP = 6      # seconds for the pot to go from one end to the other and back
+
 LED_FILL = {"red": "#ff3b30", "yellow": "#ffd21f", "green": "#2fe05a"}
 
 
@@ -156,12 +184,13 @@ def tact(a, b, since):
 
 def pot(row, since):
     """The usual panel pot: 3 legs, 2 rows apart."""
-    legs = [(row, 3), (row + 2, 3), (row + 4, 3)]
-    x1, x2, y, mid = cx(row) - 14, cx(row + 4) + 14, cy(row, 3), cx(row + 2)
+    legs = [(row, 2), (row + 2, 2), (row + 4, 2)]
+    x1, x2, y, mid = cx(row) - 14, cx(row + 4) + 14, cy(row, 2), cx(row + 2)
     body = ('<rect x="%s" y="%s" width="%s" height="80" rx="6" fill="#2a66c9" stroke="#9cc1ff"/>' % (n(x1), n(y - 68), n(x2 - x1))
             + '<circle cx="%s" cy="%s" r="22" fill="#e9eef5" stroke="#1b3f80"/>' % (n(mid), n(y - 38))
-            + '<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#1b3f80" stroke-width="3" stroke-linecap="round"/>' % (
-                n(mid - 13), n(y - 47), n(mid + 13), n(y - 29))
+            + '<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#1b3f80" stroke-width="3" stroke-linecap="round">'
+              '<animateTransform attributeName="transform" type="rotate" dur="%ss" repeatCount="indefinite" values="-135 %s %s;135 %s %s;-135 %s %s"/></line>' % (
+                n(mid), n(y - 56), n(mid), n(y - 38), n(SWEEP), n(mid), n(y - 38), n(mid), n(y - 38), n(mid), n(y - 38))
             + tag(x2 + 6, y - 35, "10k pot"))
     return Part("pot", legs, body, since)
 
@@ -304,45 +333,59 @@ def check(num, proj, parts):
 
 
 def draw(num, proj, parts):
-    by_row = {}
-    for node, row in proj["connects"]:
-        by_row.setdefault(row, []).append(NETS[node][1])
+    cap = CAPTURES["projects"][str(num)]
+    connected = {row for _, row in proj["connects"]}
+    assert connected == {int(r) for r in cap["rows"]}, "project %d: the capture has rows %s, the script connects %s (run the capture again)" % (
+        num, sorted(cap["rows"]), sorted(connected))
+    rows = {int(r): ([[shown(c) for c in frame] for frame in frames], len(frames) * STEP) for r, frames in cap["rows"].items()}
+    laps = {len(cap["rows"][str(row)]) for node, row in proj["connects"] if node.startswith("GPIO_")}
+    assert len(laps) <= 1, "project %d: its GPIO rows loop for different lengths %s, so they would drift apart" % (num, sorted(laps))
+    adc = [row for node, row in proj["connects"] if node == "ADC0"]
+    if adc and num in ADC_SHOWS:                 # no part was in the board, so the ADC row sat at 0 V: show what the part gives
+        volts = ADC_SHOWS[num]
+        rows[adc[0]] = ([[shown(adc_colour(v))] * 5 for v in volts], SWEEP if len(volts) > 1 else STEP)
     o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="%s" role="img">' % (W, H, W, H, FONT),
          "<title>%s</title>" % proj["alt"], '<rect width="%d" height="%d" fill="%s"/>' % (W, H, BG)]
 
-    def strip(y, label, fill):
-        o.append(text(X0 + 4, y - 4, label, "#aaaaaa", 11))
-        o.extend(cell(X0 + i * (CW * 30 / 25) + 4, y, fill) for i in range(25))
     rail = proj["rail"]
-    strip(20, "top rail +" + (" %sV" % n(rail) if rail else ""), NETS["TOP_RAIL"][1] if rail else OFF)
-    strip(46, "top rail GND", "#1e6e28")
+    strips = cap["rails"] if rail else CAPTURES["projects"]["1"]["rails"]
+    for strip, (y, label) in enumerate(((20, "top rail +" + (" %sV" % n(rail) if rail else "")), (46, "top rail GND"),
+                                        (350, "bottom rail +"), (384, "bottom rail GND"))):
+        o.append(text(X0 + 4, y - 4, label, "#aaaaaa", 11))
+        o.extend(cell(X0 + i * (CW * 30 / 25) + 4, y, shown(c)) for i, c in enumerate(strips[strip]))
     for half, y0, label_y in ((0, TOP_Y, TOP_Y - 6), (30, BOT_Y, BOT_Y + 5 * VP + 12)):
         for r in range(1, 31):
             row = half + r
-            fills = by_row.get(row)
-            for k in range(5):      # a row on 2 nodes shows both, alternating
-                o.append(cell(X0 + (r - 1) * CW, y0 + k * VP, fills[k % len(fills)] if fills else OFF))
+            frames, dur = rows.get(row, (None, None))
+            for k in range(5):
+                o.append(cell(X0 + (r - 1) * CW, y0 + k * VP, [f[k] for f in frames] if frames else OFF, dur, smooth=row in adc and num in ADC_SHOWS))
             if r == 1 or r % 5 == 0:
                 o.append(text(X0 + (r - 1) * CW + 2, label_y, str(row)))
     o.append('<line x1="10" y1="202" x2="%d" y2="202" stroke="#3c4046" stroke-width="2"/>' % (W - 10))
-    strip(350, "bottom rail +", OFF)
-    strip(384, "bottom rail GND", "#1e6e28")
     o.extend(p.svg() for p in parts)
 
-    # what the script connects, in the order it connects it
+    # what gets connected, in the order the script connects it; the swatch is that row's own colour
     x, y, seen = X0 + 4, 424, {}
     for node, row in proj["connects"]:
         seen.setdefault(node, []).append(row)
-    for node, rows in seen.items():
-        s = "%s: row%s %s" % (NETS[node][0], "s" if len(rows) > 1 else "", ", ".join(map(str, rows)))
-        w = 20 + len(s) * 6.65 + 18
+    for node, rws in seen.items():
+        s_ = "%s: row%s %s" % (NETS[node], "s" if len(rws) > 1 else "", ", ".join(map(str, rws)))
+        w = 20 + len(s_) * 6.65 + 18
         if x + w > W - 10:
             x, y = X0 + 4, y + 20
-        o.append(cell(x, y, NETS[node][1]))
-        o.append(text(x + 20, y + 11, s, "#d6d9de", 11))
+        frames, dur = rows[rws[0]]
+        o.append(cell(x, y, [f[2] for f in frames], dur, smooth=rws[0] in adc and num in ADC_SHOWS))
+        o.append(text(x + 20, y + 11, s_, "#d6d9de", 11))
         x += w
     o.append("</svg>\n")
     open(os.path.join(HERE, proj["file"]), "w", encoding="utf-8").write("\n".join(o))
+
+
+# What the ADC row is drawn at where a part decides it (volts; a list is one loop of a sweep).
+_up = [3.3 * k / 12 for k in range(13)]
+ADC_SHOWS = {5: _up + _up[-2:0:-1], 8: _up + _up[-2:0:-1], 10: _up + _up[-2:0:-1],   # the pot, end to end and back
+             13: [1.65],                                                              # a 10k thermistor at room temperature
+             15: [0.55]}                                                              # a silicon diode's drop
 
 
 def main():
