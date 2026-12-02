@@ -16,7 +16,7 @@ The ones that print something also put it on the [OLED](04-oled.md) with `oled_p
 
 The row numbers here are just examples. If you put a part somewhere else, change the matching row numbers in the script, or tap that row instead. Rows 1 to 30 are the top half of the breadboard and 31 to 60 are the bottom half, so `row 30` and `row 31` are at opposite corners, and `row 25` and `row 55` are straight across the middle gap from each other.
 
-The picture in each project shows where the parts go and which rows get connected, with the LEDs the way a real board showed them while it ran that script. Rows on `GND` and the rails are animated, a `GPIO` row is red while it's high and green while it's low, and an `ADC` row goes from green at 0V toward red as the voltage comes up.
+The picture in each project shows where the parts go and which rows get connected, with the LEDs the way a real board showed them while it ran that script. Rows on `GND` and the rails are animated, a `GPIO` row is red while it's high and green while it's low, and an `ADC` row goes from green at 0V toward red as the voltage comes up ([Animations](09.8-odds-and-ends.md#animations) has the rest).
 
 The part values are loose. Most projects have a "Don't have these parts?" box with the range that works and what else you can use.
 
@@ -73,6 +73,13 @@ Physical setup:
     ```
 
 `row 10` and `row 12` should light up as they get connected, and the LED should blink once a second. If it stays dark, the LED is probably in backwards, turn it around.
+
+Go further:
+
+- [Set up a pin](05.7-gpio.md#set-up-a-pin) - the same pin from the board with no script: direction, pulls and PWM from the click wheel or the probe
+- [`gpio_set()`](09.5-micropythonAPIreference.md#gpio_set) and [`gpio_set_dir()`](09.5-micropythonAPIreference.md#gpio_set_dir) - everything they take
+- [GPIO Animations](09.8-odds-and-ends.md#gpio-animations) - what the red and green on the row mean
+- [Stopping a script](08-micropython.md#stopping-a-script) - the stop keys, and why `finally` runs
 
 ## 2. Button Turns an LED On
 
@@ -137,6 +144,12 @@ The LED should be on for as long as you hold the button.
 
 The switch is where the reaction game in the [Examples](08.5-examples.md#interrupts) wants it, so that one runs with no changes after this.
 
+Go further:
+
+- [`gpio_get()`](09.5-micropythonAPIreference.md#gpio_get) and [`gpio_set_pull()`](09.5-micropythonAPIreference.md#gpio_set_pull) - the pulls, and when a read comes back `FLOATING`
+- [Formatted Output and Custom Types](08-micropython.md#formatted-output-and-custom-types) - how `HIGH`, `LOW` and `FLOATING` behave in an `if`
+- [Interrupts](08.5-examples.md#interrupts) - catching the press the instant it happens instead of checking in a loop, including the reaction game
+
 ## 3. Fade an LED
 
 Parts: the LED and resistor from project 1.
@@ -193,6 +206,12 @@ Physical setup: leave the LED and resistor in `row 10`, `11` and `12`.
     ```
 
 The LED should fade up and back down every 2 seconds. The `finally` is there because PWM keeps running after a script stops, so without it `GPIO 1` would stay at whatever brightness it was on when you hit `Run`.
+
+Go further:
+
+- [PWM](05.7-gpio.md#pwm) - PWM from the click wheel, what a pin can actually do, and typing a frequency in
+- [`pwm()`](09.5-micropythonAPIreference.md#pwm) - the frequency range, and the slow PWM under 10Hz
+- [Seeing all the pins at once](05.7-gpio.md#seeing-all-the-pins-at-once) - the OLED page with every GPIO on it
 
 ## 4. Three-LED Traffic Light
 
@@ -262,6 +281,12 @@ Physical setup:
 
 The LEDs should go red, green, yellow and around again like a traffic light.
 
+Go further:
+
+- [Net List](07-debugging.md#net-list) - enter `n` in the menu to see what's connected to what
+- [Logic Gates 101](08.5-examples.md#logic-gates-101) - the same 3 GPIOs driving and reading a real chip
+- [Slots](01-getting-started.md#slots) - keep this circuit in one slot and the next project in another
+
 ## 5. Read a Potentiometer
 
 Parts: a 10k potentiometer.
@@ -320,6 +345,13 @@ The usual pots have their legs 2 rows apart, which is why it skips `row 41` and 
     ```
 
 Turning the knob should print a voltage from about 0V to about 3.3V.
+
+Go further:
+
+- [Measuring things](01-getting-started.md#measuring-things) - reading a voltage with no script: the probe's `Measure` switch, the `ADC` pad, and the `Show` menu
+- [`adc_get()`](09.5-micropythonAPIreference.md#adc_get) - the channels and what each one can read
+- [Power: rails and DACs](01-getting-started.md#power-rails-and-dacs) - setting the rails and the DACs from the wheel
+- [ADC Animations](09.8-odds-and-ends.md#adc-animations) - the colors an `ADC` row goes through
 
 ## 6. Simple Night Light
 
@@ -389,6 +421,11 @@ Physical setup:
 
 The LED should turn on when you cover the photoresistor with your finger. If it never switches, look at what it prints in the light and in the dark and change the 1.5 to something in between.
 
+Go further:
+
+- [Measuring a part](08.6-measuring-a-part.md) - doing this properly: working out what an unknown light sensor is with the ADCs and a DAC
+- [The basics](08.5-examples.md#the-basics) - `voltage_monitor.py` puts an `ADC` reading on the OLED and nothing else
+
 ## 7. Beep a Piezo
 
 Parts: a passive piezo buzzer, a piezo disc, or a small speaker.
@@ -440,6 +477,12 @@ Physical setup: put it across the middle gap, with one leg in `row 25` and the o
     ```
 
 It should beep once a second. That's the same spot the stylophone in the [Examples](08.5-examples.md#interactive) uses, so you can go straight to playing notes with the probe.
+
+Go further:
+
+- [Interactive](08.5-examples.md#interactive) - the stylophone, and the other examples you play with the probe
+- [`pwm_set_frequency()`](09.5-micropythonAPIreference.md#pwm_set_frequency) - changing the pitch without stopping the tone
+- [Typing the frequency in](05.7-gpio.md#typing-the-frequency-in) - setting an exact frequency on the board
 
 ## 8. Dim an LED with the Pot
 
@@ -534,6 +577,12 @@ The LED should follow the knob from off to full brightness. The `min()` and `max
 
     Turning the knob should dim the LED from full brightness to barely lit, and it keeps working after the script ends because the connections stay. Most of the change is at one end of a 10k pot, a 1k one spreads it out more.
 
+Go further:
+
+- [`pwm_set_duty_cycle()`](09.5-micropythonAPIreference.md#pwm_set_duty_cycle) - the rest of the PWM functions are next to it
+- [Net Current Scan API](09.5-micropythonAPIreference.md#net-current-scan-api) - the Jumperless measures the current through every connection, so with the pot in series a script can read what the LED is drawing (PWM rows read `None`)
+- [Measuring things](01-getting-started.md#measuring-things) - `Show` > `Current` measures it from the menu
+
 ## 9. Count Button Presses
 
 Parts: the LED and resistor from project 1, and the tact switch from project 2.
@@ -604,6 +653,12 @@ Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and the t
 
 Each press should add 1 to the count and flip the LED. `was_pressed` is what makes a long press count once, without it the count would go up every 20ms for as long as you hold the button.
 
+Go further:
+
+- [Interrupts](08.5-examples.md#interrupts) - `pin_irq_basics.py` counts edges with an interrupt, so a press can't be missed between checks
+- [Using the OLED from MicroPython](04-oled.md#using-the-oled-from-micropython) - text sizes, scrolling, and sending every `print()` to the OLED
+- [`oled_print()`](09.5-micropythonAPIreference.md#oled_print) - everything it takes
+
 ## 10. Change the Pitch with the Pot
 
 Parts: the piezo from project 7 and the pot from project 5.
@@ -669,6 +724,12 @@ Physical setup: leave the piezo in `row 25` and `row 55`, and the pot in `row 40
 Turning the knob should sweep the tone from 200Hz to 2kHz. Swap the pot for the photoresistor and 10k resistor from project 6 (same rows) and the pitch follows the light instead.
 
 The [stylophone](08.5-examples.md#interactive) example plays notes on the same piezo from the probe's pads, with nothing to move.
+
+Go further:
+
+- [Interactive](08.5-examples.md#interactive) - the stylophone and the other examples that take input from the probe
+- [Clickwheel](09.5-micropythonAPIreference.md#clickwheel) - reading the click wheel from a script, for a knob with no pot at all
+- [Pins that share a timer](05.7-gpio.md#pins-that-share-a-timer) - what happens when 2 tones are on neighboring GPIOs
 
 ## 11. Count in Binary
 
@@ -762,6 +823,12 @@ Physical setup: leave the LEDs where project 4 put them, red in `row 10`, `11` a
 
 The LEDs should count from 0 to 7 in binary, one step a second, with red worth 1, yellow worth 2 and green worth 4. [The counter](05.7-gpio.md#the-counter) on the GPIO page does this from the click wheel with no script, and `GPIO 1` is the lowest bit there too.
 
+Go further:
+
+- [The counter](05.7-gpio.md#the-counter) - its `Range` setting, and counting with the logo pads so no menu is open
+- [Status pages](04-oled.md#status-pages) - all ten GPIOs live on the OLED while it counts
+- [Logic Gates 101](08.5-examples.md#logic-gates-101) - something for the counter to drive
+
 ## 12. Fade an RGB LED
 
 Parts: a common cathode RGB LED and 3 resistors (330Ω or anything close).
@@ -844,6 +911,12 @@ Physical setup:
 
 The LED should drift from red to green to blue and back to red, about 6 seconds a lap. If the colors come out in a different order, your LED has its legs in a different order, so swap the numbers at the top.
 
+Go further:
+
+- [Pins that share a timer](05.7-gpio.md#pins-that-share-a-timer) - why the script uses `GPIO 1`, `3` and `5`
+- [Graphic Overlays](09.5-micropythonAPIreference.md#graphic-overlays) - drawing in color on the breadboard's own LEDs from a script
+- [Utilities](08.5-examples.md#utilities) - `test_neopixel.py` drives a strip of addressable LEDs
+
 ## 13. Read the Temperature
 
 Parts: a 10k NTC thermistor and a 10k resistor.
@@ -911,6 +984,12 @@ Physical setup:
     ```
 
 It should print the room's temperature in Celsius, and climb when you pinch the thermistor. 3950 is the usual B value for the 10k thermistors in parts kits, if the datasheet for yours gives a different one, change `BETA`.
+
+Go further:
+
+- [Measuring a part](08.6-measuring-a-part.md#current) - why reading both ends of a known resistor beats the current sensor for small currents
+- [JFS](09.6-jfs.md) - writing the readings to a file on the board
+- [Status pages](04-oled.md#status-pages) - the `ADC` readings on the OLED with no script running
 
 ## 14. Time a Capacitor
 
@@ -982,6 +1061,12 @@ Physical setup:
 
 Every lap it empties the capacitor for 5 seconds, then times how long `GPIO 1` takes to fill it to 2.08V through the resistor, which is 63% of 3.3V. That time is the resistance times the capacitance, so dividing it by the resistance gives the capacitance. It should land near the number printed on the capacitor (they're only good to 20% or so). If it says 10 seconds, the voltage never got there, so check the capacitor's legs.
 
+Go further:
+
+- [555 LED Flasher](08.5-examples.md#555-led-flasher) - a guided project that works out its capacitor's value from the blink
+- [Test Part](05.5-parts.md#test-part) - the Jumperless measuring a part in place for you
+- [Measuring things](01-getting-started.md#measuring-things) - watching the capacitor's row with the probe on `Measure`
+
 ## 15. Measure a Diode
 
 Parts: a 10k resistor and a diode (a 1N4148, a 1N4007, or any LED).
@@ -1035,6 +1120,12 @@ Physical setup:
     ```
 
 A 1N4148 or 1N4007 should read somewhere around 0.5V to 0.6V. Turn it around and it reads nearly the whole 3.3V, because nothing gets through that way. An LED in the same spot (long leg in `row 11`) reads its own drop, which is higher for blue and white ones than for red, and glows a little.
+
+Go further:
+
+- [Measuring a part](08.6-measuring-a-part.md) - finding the leads of an unknown part and measuring an LED across a range of currents
+- [Auto Scan](05.5-parts.md#auto-scan) - the Jumperless working out what's in the board by itself
+- [Scan](07-debugging.md#scan) - the voltage on every row, printed
 
 ## Where to go next
 
