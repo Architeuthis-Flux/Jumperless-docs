@@ -360,6 +360,7 @@ Type `h` (or `help`) for the onboard help browser, `help [topic]` or `[command]?
 ## Where to go next
 
 - **[Examples](08.5-examples.md)** - the MicroPython scripts and guided projects already on the board. A good next step is the 555 LED flasher project, which shows you where each part of a real circuit goes.
+- **[Simple First Projects](02-simple-projects.md)** - 7 short scripts for an LED, a button, a pot, a photoresistor and a piezo.
 - **[The App](03-app.md)** - the terminal, Wokwi import, and Arduino flashing from one place.
 - **[OLED](04-oled.md)** - add a screen. Cheap, and it makes a lot of this easier.
 - **[Arduino Stuff](05-arduino.md)** - drop a Nano in the header, flash it through the Jumperless, and let it send commands back.
