@@ -141,6 +141,12 @@ const numberOffset = (i) => ev(`(() => { const b = ${B(i)}, c = b.querySelector(
   const g = b.querySelector(".jl-nums"), one = document.createRange(); one.setStart(g.firstChild, 0); one.setEnd(g.firstChild, 1);
   return { dy: Math.round((one.getBoundingClientRect().top - first.getBoundingClientRect().top) * 10) / 10, gap: Math.round(first.getBoundingClientRect().left - one.getBoundingClientRect().right), x: Math.round(one.getBoundingClientRect().left - b.getBoundingClientRect().left) }; })()`);
 const tool = (i, cls) => `${B(i)}.querySelector(".${cls}")`;
+// What the page is painting over edited code: for a piece of text, the colour of the highlight that covers it
+// (from the page's own ::highlight rules), or null if nothing paints it.
+const paintedColour = (text) => ev(`(() => { const rules = {}; for (const sh of document.styleSheets) { let rs; try { rs = sh.cssRules; } catch (_) { continue; } for (const r of rs) { const m = /^::highlight\\((jl-\\d+)\\)/.exec(r.selectorText || ""); if (m) rules[m[1]] = r.style.color; } }
+  let found = null, best = -1; for (const [name, h] of CSS.highlights) for (const r of h) if (r.toString() === ${JSON.stringify(text)} && h.priority > best) { best = h.priority; found = rules[name]; } return found; })()`);
+// The colour the theme gives a Pygments class in a block nobody has edited.
+const themeColour = (selector) => ev(`getComputedStyle([...document.querySelectorAll(".jl-block:not(.jl-live) pre code ${selector}")].find((e) => e.offsetParent)).color`);
 const status = (i) => ev(`(${B(i)}.querySelector(".jl-out-status") || {}).textContent || ""`);
 const chip = () => ev(`document.querySelector(".jl-chip").dataset.state`);
 const scroll = (i) => ev(`${B(i)}.scrollIntoView({block: "center"})`);
@@ -331,6 +337,22 @@ try {
   assert.ok(Math.abs(off.dy) <= 1 && off.gap >= 4 && off.gap <= 20, "number 1 is level with line 1, just left of it: " + JSON.stringify(off));
   assert.equal((await codeText(0)).trimEnd(), written, "and the code's text is still only the code");
 
+  // The colours an edited block is painted with are worked out from its text. On every script of this page
+  // that has to give each character the same kind of colour Pygments gave it when the site was built.
+  const parity = await ev(`(() => {
+    const kind = (c) => /^s/.test(c) ? "string" : /^m/.test(c) ? "number" : /^c/.test(c) ? "comment" : (c === "nn" || c === "n" || c === "" || c === "w") ? "name" : c;
+    let total = 0, same = 0, first = "";
+    for (const b of document.querySelectorAll(".jl-block")) {
+      const code = b.querySelector("pre code"), text = code.textContent, built = new Array(text.length).fill(""); let at = 0;
+      const walk = (node, cls) => { for (const ch of node.childNodes) { if (ch.nodeType === 3) { built.fill(cls, at, at + ch.data.length); at += ch.data.length; } else if (ch.className !== "linenos") walk(ch, ch.className || cls); } };
+      walk(code, "");
+      const live = new Array(text.length).fill("");
+      for (const [from, to, cls] of Jumperless.tokens(text)) live.fill(cls, from, to);
+      for (let i = 0; i < text.length; i++) { if (/\\s/.test(text[i])) continue; total++; if (kind(built[i]) === kind(live[i])) same++; else if (!first) first = built[i] + " became " + live[i] + " in " + JSON.stringify(text.slice(Math.max(0, i - 15), i + 15)); }
+    }
+    return { total, same, first }; })()`);
+  assert.ok(parity.total > 5000 && parity.same === parity.total, "the same colours as the build's: " + JSON.stringify(parity));
+
   // A keyboard can tab past the code: Tab only indents once someone is working in it.
   await ev(`${CODE(0)}.focus()`);
   await press("Tab", 9);
@@ -354,6 +376,15 @@ try {
   await click(tool(0, "jl-reset"));
   assert.deepEqual(await ev(`[${CODE(0)}.innerHTML === ${JSON.stringify(markup)}, ${tool(0, "jl-reset")}.hidden, ${B(0)}.classList.contains("jl-tall")]`), [true, true, false]);
 
+  // Read the Docs' own script takes some keys for the whole page (d shows a diff) unless the focus is in
+  // an input or a textarea. It isn't on a local build, so this stands in for it: d must still be typed.
+  await ev(`document.addEventListener("keydown", (e) => { if (/^[d/]$/i.test(e.key) && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) e.preventDefault(); }); 1`);
+  await clickCode(0);
+  await caret(0, 0, -1);
+  await keys("  # Dd/");
+  assert.equal((await codeText(0)).split("\n")[0], written.split("\n")[0] + "  # Dd/", "a page-wide key shortcut doesn't eat what is typed in the code");
+  await click(tool(0, "jl-reset"));
+
   // Typing: the text stays exactly what is shown (no <br> or <div>), Enter keeps the indent, undo is the browser's.
   await clickCode(0);
   await caret(0, 2, -1); // the end of "while True:"
@@ -365,6 +396,16 @@ try {
   lines.splice(3, 0, '    x = "5"  # (new)    y');
   assert.equal((await codeText(0)).trimEnd(), lines.join("\n"), "Enter went one deeper after the colon, Tab is four spaces");
   assert.equal(await numbers(0), Array.from({ length: count + 1 }, (_, k) => k + 1).join(" "), "the typed line has a number");
+
+  // What was typed is coloured like the rest of the docs, and so is what was already there.
+  assert.equal(await ev(`${B(0)}.classList.contains("jl-live")`), true);
+  assert.equal(await paintedColour('"5"'), await themeColour(".s2"), "a typed string has the theme's string colour");
+  assert.equal(await paintedColour("# (new)    y"), await themeColour(".c1"), "a typed comment");
+  assert.equal(await paintedColour("gpio_set"), await themeColour(".nf-Jumperless"), "a Jumperless function");
+  assert.equal(await paintedColour("HIGH"), await themeColour(".no-Jumperless"), "a Jumperless constant");
+  assert.equal(await paintedColour("while"), await themeColour(".k"), "a keyword");
+  assert.equal(await paintedColour("0.5"), await themeColour(".mf"), "a number");
+  assert.equal(await ev(`${CODE(0)}.querySelectorAll("span").length > 5`), true, "and the code's own elements are still the ones Pygments made");
   await caret(0, 0, 8); // in the middle of gpio_set_dir
   await press("Enter", 13, { text: "\r" });
   await press("Backspace", 8);
@@ -436,6 +477,7 @@ try {
   // Reset puts the block back the way the docs have it.
   await click(tool(0, "jl-reset"));
   assert.deepEqual(await ev(`[${CODE(0)}.innerHTML === ${JSON.stringify(markup)}, ${tool(0, "jl-reset")}.hidden]`), [true, true]);
+  assert.deepEqual(await ev(`[${B(0)}.classList.contains("jl-live"), [...CSS.highlights].filter(([, h]) => h.size).length]`), [false, 0], "and nothing is painted over it any more");
   assert.equal(await numbers(0), Array.from({ length: count }, (_, k) => k + 1).join(" "));
   await until("__fake.isOpen.repl === false", "let go after the saves", 13000);
 

@@ -107,6 +107,13 @@
 .rst-content div.highlight.jl-block pre code span.linenos {
   display: none;
 }
+/* A block that has been edited is coloured from its text as it is now (jumperless-run.js paints
+   it with ::highlight() rules it makes from the theme's colours). What Pygments marked up
+   keeps its place and gives up its weight and slant, which a typed word couldn't have. */
+.rst-content div.highlight.jl-block.jl-live pre code span {
+  font-weight: inherit;
+  font-style: inherit;
+}
 /* Dim line numbers in that margin. jumperless-run.js gives them the code's font and puts
    them level with its first line. */
 .jl-nums {

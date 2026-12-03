@@ -15,6 +15,7 @@ To keep a button off a block that would pass, give the fence a class:
 import ast
 import hashlib
 import html
+import json
 import os
 import re
 
@@ -54,6 +55,36 @@ def on_page_content(page_html, page, **kwargs):
     return mark(page_html)
 
 
+# The names the docs' own lexer colours (lexers/jumperless_lexer.py, rebuilt from the API reference
+# on every build), as {Pygments css class: [names]}, for jumperless-run.js to colour a block with
+# once it has been edited. A name is listed once, under the class the lexer would give it.
+LEXER_SETS = (
+    ("JUMPERLESS_FUNCTIONS", "nf nf-Jumperless"),
+    ("BADGE_FUNCTIONS", "nf nf-Jumperless"),
+    ("JUMPERLESS_CONSTANTS", "no no-Jumperless"),
+    ("BADGE_CONSTANTS", "no no-Jumperless"),
+    ("JFS_FUNCTIONS", "nf nf-JFS"),
+    ("JFS_CONSTANTS", "no no-JFS"),
+    ("HARDWARE_CONSTANTS", "no no-Hardware"),
+)
+
+
+def words():
+    with open(os.path.join(HERE, "lexers", "jumperless_lexer.py")) as f:
+        tree = ast.parse(f.read())
+    sets = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Set) and isinstance(node.targets[0], ast.Name):
+            sets[node.targets[0].id] = [e.value for e in node.value.elts if isinstance(e, ast.Constant)]
+    seen, out = set(), {}
+    for name, css in LEXER_SETS:
+        for word in sorted(sets.get(name, [])):
+            if word not in seen:
+                seen.add(word)
+                out.setdefault(css, []).append(word)
+    return out
+
+
 # The site's CDN and every browser keep jumperless-run.js and .css for half an hour, so after a
 # push a page could get the new one of the two with the old one of the other. Their URLs carry a
 # stamp made from both files: it changes when either does, and they always change together.
@@ -70,7 +101,13 @@ def stamp():
 
 
 def on_post_page(output, page, **kwargs):
-    return STAMPED.sub(lambda m: m.group(1) + "?v=" + stamp(), output)
+    output = STAMPED.sub(lambda m: m.group(1) + "?v=" + stamp(), output)
+    if "data-jl-runnable" in output:
+        # Blocks that can be edited: the page colours what is typed in them and needs the names.
+        # At the end of the body and not in the page's content, which is what search indexes.
+        names = '<script type="application/json" id="jl-words">%s</script>\n' % json.dumps(words(), separators=(",", ":"))
+        output = output.replace("</body>", names + "</body>", 1)
+    return output
 
 
 if __name__ == "__main__":
@@ -88,6 +125,11 @@ if __name__ == "__main__":
     assert "data-jl-runnable" not in mark(block % "&gt; connect(1, 5)")
     assert "data-jl-runnable" not in mark(block.replace("language-jython", "no-run language-jython") % "connect(1, 5)")
     page = '<link href="../jumperless-run.css" rel="stylesheet" /><script src="../jumperless-run.js"></script>'
+    names = words()
+    assert "gpio_set" in names["nf nf-Jumperless"] and "OUTPUT" in names["no no-Jumperless"] and "exists" in names["nf nf-JFS"]
+    assert sum(len(v) for v in names.values()) == len({w for v in names.values() for w in v}), "a name is listed once"
     stamped = on_post_page(page, None)
     assert stamped == page.replace('.css"', '.css?v=%s"' % stamp()).replace('.js"', '.js?v=%s"' % stamp()) and len(stamp()) == 10
+    with_blocks = on_post_page("<body><div data-jl-runnable></div></body>", None)
+    assert with_blocks.count('id="jl-words"') == 1 and with_blocks.endswith("</script>\n</body>") and "jl-words" not in stamped
     print("ok")

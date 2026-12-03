@@ -621,6 +621,149 @@
     return xterm;
   }
 
+  // ---- Colours for a block that has been edited ------------------------------------
+  // Pygments coloured the code when the site was built. Once a block is edited, its colours are
+  // painted from its text as it is now with the CSS Custom Highlight API. Nothing in the code's
+  // own elements changes, so the browser's editing and undo are untouched. The classes are
+  // Pygments' and their colours are read from the page's theme, so an edited block looks like
+  // the others. The Jumperless names come from the docs' lexer, through the build
+  // (runnable_blocks.py puts them in the page).
+  var CAN_PAINT = !!(window.Highlight && window.CSS && CSS.highlights);
+  var wordClass = Object.create(null); // "gpio_set" -> "nf nf-Jumperless", and Python's own words
+  function learn(cls, list) { list.split(" ").forEach(function (w) { if (!wordClass[w]) wordClass[w] = cls; }); }
+  learn("k", "as assert async await break class continue def del elif else except finally for global if lambda nonlocal pass raise return try while with yield");
+  learn("kc", "True False None");
+  learn("ow", "and or not in is");
+  learn("kn", "import from");
+  learn("bp", "self cls");
+  learn("nb", "__import__ abs all any bin bool bytearray bytes chr classmethod compile complex delattr dict dir divmod enumerate eval filter float format frozenset getattr globals hasattr hash hex id input int isinstance issubclass iter len list locals map max memoryview min next object oct open ord pow print property range repr reversed round set setattr slice sorted staticmethod str sum super tuple type vars zip");
+  learn("ne", "ArithmeticError AssertionError AttributeError BaseException EOFError Exception GeneratorExit ImportError IndexError KeyError KeyboardInterrupt LookupError MemoryError NameError NotImplementedError OSError OverflowError RuntimeError StopIteration SyntaxError SystemExit TypeError ValueError ZeroDivisionError");
+  var attrClass = Object.create(null); // after a dot only the lexer's own names count (jfs.exists)
+  var learned = false;
+  function learnPage() { // the page's list is at the end of the body, after this script
+    var sets = {};
+    learned = true;
+    try { sets = JSON.parse(document.getElementById("jl-words").textContent); } catch (_) { /* a page with nothing to run */ }
+    Object.keys(sets).forEach(function (cls) {
+      sets[cls].forEach(function (w) { attrClass[w] = cls; if (!wordClass[w]) wordClass[w] = cls; });
+    });
+  }
+
+  // comment | string | number | name | operator | punctuation
+  var TOKEN = /(#[^\n]*)|((?:[rRbBfFuU]{1,2})?(?:"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?))|(0[xX][\da-fA-F_]+|0[bB][01_]+|\d[\d_]*(?:\.[\d_]*)?(?:[eE][-+]?\d+)?|\.\d[\d_]*)|([A-Za-z_]\w*)|([-+*\/%=<>!&|^~@.]+)|([()\[\]{},:;])/g;
+
+  // An f-string: its {...} fields are code, the rest (and a field's format after a colon) is string.
+  function fstring(text, start, out) {
+    var from = 0, i = 0;
+    function string(a, b) { if (b > a) out.push([start + a, start + b, "s2"]); }
+    while (i < text.length) {
+      if (text[i] !== "{") { i++; continue; }
+      if (text[i + 1] === "{") { i += 2; continue; }
+      var depth = 0, end = -1, format = -1;
+      for (var j = i + 1; j < text.length && text[j] !== "\n"; j++) {
+        var c = text[j];
+        if (c === "}" && !depth) { end = j; break; }
+        if ("([{".indexOf(c) >= 0) depth++;
+        else if (")]}".indexOf(c) >= 0) depth--;
+        else if (c === ":" && !depth && format < 0) format = j;
+      }
+      if (end < 0) break;
+      string(from, i);
+      out.push([start + i, start + i + 1, "si"]);
+      tokens(text.slice(i + 1, format < 0 ? end : format)).forEach(function (t) { out.push([start + i + 1 + t[0], start + i + 1 + t[1], t[2]]); });
+      if (format >= 0) string(format, end);
+      out.push([start + end, start + end + 1, "si"]);
+      i = from = end + 1;
+    }
+    string(from, text.length);
+  }
+
+  // The text as [start, end, Pygments class] for everything that has a colour.
+  function tokens(text) {
+    if (!learned) learnPage();
+    var out = [], m, last = "", dot = false, find = new RegExp(TOKEN.source, "g");
+    while ((m = find.exec(text))) {
+      var cls;
+      if (m[1]) cls = "c1";
+      else if (m[2] && /^[a-zA-Z]*[fF]/.test(m[2])) { fstring(m[2], m.index, out); dot = false; last = ""; continue; }
+      else if (m[2]) cls = "s2";
+      else if (m[3]) cls = /^0[xX]/.test(m[3]) ? "mh" : /^0[bB]/.test(m[3]) ? "mb" : /[.eE]/.test(m[3]) ? "mf" : "mi";
+      else if (m[4]) cls = last === "def" ? "nf" : last === "class" ? "nc" : dot ? attrClass[m[4]] || "n" : wordClass[m[4]] || "n";
+      else cls = m[5] ? "o" : "p";
+      out.push([m.index, m.index + m[0].length, cls]);
+      if (!m[1]) { dot = m[5] === "."; last = m[4] || ""; }
+    }
+    return out;
+  }
+
+  var painted = new Map(); // code element -> [[class, Range], ...] for each block being painted
+  var paints = Object.create(null); // class -> the name of its ::highlight() rule
+  var paintSheet = null, probe = null;
+
+  // One ::highlight() rule per class, with the colour the theme gives that class in a code block.
+  // The theme's bold can't be had there, so a class that is bold gets a hairline of its own
+  // colour beside each letter instead.
+  function paintFor(cls, block) {
+    if (paints[cls]) return paints[cls];
+    if (!paintSheet) {
+      paintSheet = document.head.appendChild(document.createElement("style")).sheet;
+      probe = document.createElement("div");
+      probe.className = "highlight language-jython";
+      probe.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;height:0;overflow:hidden";
+      probe.innerHTML = "<pre><code></code></pre>";
+      block.parentNode.appendChild(probe);
+    }
+    var span = probe.querySelector("code").appendChild(document.createElement("span"));
+    span.className = cls;
+    span.textContent = "x";
+    var style = getComputedStyle(span), colour = style.color, bold = +style.fontWeight >= 600;
+    span.remove();
+    var name = "jl-" + Object.keys(paints).length;
+    paintSheet.insertRule("::highlight(" + name + ") { color: " + colour + (bold ? "; text-shadow: 0.5px 0 0 " + colour : "") + "; }");
+    return (paints[cls] = name);
+  }
+
+  function repaint() {
+    var by = Object.create(null), whole = [];
+    painted.forEach(function (list, code) {
+      var all = document.createRange();
+      all.selectNodeContents(code);
+      whole.push(all);
+      list.forEach(function (item) { (by[item[0]] = by[item[0]] || []).push(item[1]); });
+    });
+    function set(name, ranges, priority) {
+      if (!ranges || !ranges.length) { CSS.highlights.delete(name); return; }
+      var h = new Highlight();
+      ranges.forEach(function (r) { h.add(r); });
+      h.priority = priority;
+      CSS.highlights.set(name, h);
+    }
+    set(paints[""] || "jl-none", whole, 0); // first the code's plain colour over everything, then each kind on top
+    Object.keys(paints).forEach(function (cls) { if (cls) set(paints[cls], by[cls], 1); });
+  }
+
+  // Paints the block's code from its text as it is now, or stops (and Pygments' colours are back).
+  function paint(block, code, on) {
+    if (!CAN_PAINT) return;
+    block.classList.toggle("jl-live", on);
+    if (!on) { painted.delete(code); repaint(); return; }
+    paintFor("", block);
+    var nodes = [], starts = [], at = 0, walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT), n, k = 0;
+    while ((n = walker.nextNode())) { nodes.push(n); starts.push(at); at += n.data.length; }
+    function place(offset) { while (k + 1 < nodes.length && starts[k + 1] <= offset) k++; return offset - starts[k]; }
+    var list = [];
+    if (nodes.length) tokens(code.textContent).forEach(function (t) {
+      var range = document.createRange(), from = place(t[0]);
+      range.setStart(nodes[k], from);
+      var to = place(t[1] - 1) + 1; // the node holding the token's last character
+      range.setEnd(nodes[k], to);
+      paintFor(t[2], block);
+      list.push([t[2], range]);
+    });
+    painted.set(code, list);
+    repaint();
+  }
+
   var STATUS = { running: "Running", done: "Done", stopped: "Stopped" };
 
   function addButton(block) {
@@ -832,6 +975,10 @@
     code.addEventListener("pointerdown", function () { armed = true; });
     code.addEventListener("blur", function () { armed = false; });
     code.addEventListener("keydown", function (e) {
+      // Keys typed in the code stay in the code. Read the Docs listens for keys on the whole
+      // page (d is its "show what changed" key) and only spares inputs and textareas, so
+      // without this a d typed here never arrived.
+      e.stopPropagation();
       if (e.isComposing) return;
       if (e.key === "Escape") { armed = false; return; } // then Tab moves on
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); button.click(); return; }
@@ -853,6 +1000,7 @@
       armed = true;
       reset.hidden = code.textContent === originalText;
       block.classList.toggle("jl-edited", !reset.hidden);
+      paint(block, code, true);
       number();
       makeRoom();
     });
@@ -860,6 +1008,7 @@
       code.innerHTML = original;
       reset.hidden = true;
       block.classList.remove("jl-edited");
+      paint(block, code, false);
       number();
       makeRoom();
     });
@@ -953,7 +1102,7 @@
     render();
   }
 
-  window.Jumperless = { run: run, stop: stop, quiet: quiet };
+  window.Jumperless = { run: run, stop: stop, quiet: quiet, tokens: tokens };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
