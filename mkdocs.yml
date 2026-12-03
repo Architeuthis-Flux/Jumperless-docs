@@ -72,7 +72,7 @@ theme:
       # video_controls: True
       # css_style:
       #   width: "100%"
-extra_css: [extra.css, overrides.css]
+extra_css: [extra.css, overrides.css, jumperless-run.css]
 
 extra_javascript:
   - https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js
@@ -80,6 +80,8 @@ extra_javascript:
   - tabs.js
   - embed/find-me-dock.js
   - embed/stl-viewer.js
+  # "Run this on your Jumperless" on code blocks, over Web Serial (see runnable_blocks.py for which blocks)
+  - jumperless-run.js
 
 # Markdown extensions for custom syntax highlighting
 markdown_extensions:
@@ -113,6 +115,7 @@ markdown_extensions:
 # Hooks to register custom lexers and generate llms.txt / scripts index
 hooks:
   - docs/hooks.py
+  - docs/runnable_blocks.py
   - docs/generate_llms_txt.py
   - docs/generate_scripts_index.py
   - docs/generate_3d_models_index.py

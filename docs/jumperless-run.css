@@ -1,0 +1,179 @@
+/* Run this on your Jumperless (jumperless-run.js) */
+
+.rst-content div.highlight.jl-block {
+  position: relative;
+}
+
+.jl-run,
+.jl-chip button {
+  font: 600 11px/1 Lato, proxima-nova, "Helvetica Neue", Arial, sans-serif;
+  color: #e8e8e8;
+  background: #2c2c2c;
+  border: 1px solid #5a5a5a;
+  border-radius: 4px;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+
+.jl-run {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  opacity: 0.8;
+}
+.jl-run::before {
+  content: "\25B6\00A0"; /* play */
+  font-size: 9px;
+}
+.jl-block:hover .jl-run,
+.jl-run:focus-visible,
+.jl-block[data-jl="running"] .jl-run {
+  opacity: 1;
+}
+.jl-run:hover,
+.jl-chip button:hover {
+  border-color: #46b3a9;
+  color: #fff;
+}
+.jl-run:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.jl-block[data-jl="running"] .jl-run,
+.jl-chip[data-state="running"] .jl-chip-btn {
+  border-color: #ff7e72;
+  color: #ff7e72;
+}
+.jl-block[data-jl="running"] .jl-run::before {
+  content: "\25A0\00A0"; /* stop */
+}
+
+/* The terminal under a block: what the script prints, and where to type */
+/* The code's own bottom margin used to fall outside the block; with the terminal
+   after it, it would be a gap inside. */
+.rst-content div.highlight.jl-has-out {
+  margin-bottom: 16px;
+}
+.rst-content div.highlight.jl-has-out > pre:first-of-type {
+  margin-bottom: 0;
+}
+.rst-content div.highlight .jl-out {
+  position: relative;
+  border-top: 1px solid #444;
+  background: #161616;
+}
+/* jumperless-run.js sets its height: one row for one line, up to 16, then it scrolls */
+.jl-term {
+  margin: 7px 0 7px 12px;
+  overflow: hidden;
+}
+.jl-term.jl-empty {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.jl-term .xterm-viewport {
+  scrollbar-width: thin;
+  scrollbar-color: #555 transparent;
+}
+/* Running / Done / Stopped sit in the corner and take no row of their own */
+.jl-out-status {
+  position: absolute;
+  top: 7px;
+  right: 14px;
+  z-index: 3;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgba(22, 22, 22, 0.85);
+  font: 11px/15px Lato, proxima-nova, "Helvetica Neue", Arial, sans-serif;
+  color: #8f8f8f;
+  pointer-events: none;
+}
+.jl-out-status:empty {
+  display: none;
+}
+/* a message (the port is in use, the wrong port) gets a line */
+.jl-out-status.jl-msg {
+  position: static;
+  padding: 6px 12px 7px;
+  background: none;
+  line-height: 1.3;
+}
+.jl-block[data-jl="running"] .jl-out-status {
+  color: #bff08e;
+}
+.jl-block[data-jl="error"] .jl-out-status {
+  color: #ff7e72;
+}
+/* without xterm.js (it couldn't be fetched) the output is plain text */
+.rst-content div.highlight pre.jl-out-text {
+  margin: 0;
+  padding: 0 12px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  max-height: 14em;
+  overflow: auto;
+  white-space: pre-wrap;
+  background: none !important;
+  border: 0;
+  color: #ddd !important;
+}
+
+/* The connection, on every page */
+.jl-chip {
+  position: fixed;
+  top: 10px;
+  right: 14px;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(520px, calc(100vw - 28px));
+  padding: 4px 5px;
+  border-radius: 6px;
+  background: #1e1e1e;
+  border: 1px solid #555;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  font: 12px/1.3 Lato, proxima-nova, "Helvetica Neue", Arial, sans-serif;
+  color: #e8e8e8;
+}
+.jl-chip-text:empty,
+.jl-chip-note:empty {
+  display: none;
+}
+.jl-chip-text {
+  padding-left: 6px;
+}
+.jl-chip-text::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #bff08e;
+}
+.jl-chip[data-state="running"] .jl-chip-text::before {
+  background: #ff7e72;
+}
+.jl-chip-note {
+  color: #ffe07a;
+  padding-right: 6px;
+}
+.jl-chip .jl-chip-forget {
+  border-color: transparent;
+  background: none;
+  color: #8f8f8f;
+  padding: 3px 6px;
+  font-size: 13px;
+}
+.jl-chip [hidden] {
+  display: none;
+}
+@media print {
+  .jl-run,
+  .jl-chip,
+  .jl-out {
+    display: none !important;
+  }
+}

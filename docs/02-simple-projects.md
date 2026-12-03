@@ -4,7 +4,13 @@ These are tiny beginner projects for a Jumperless V5. The only physical parts yo
 
 Each project has its wiring 2 ways, in tabs. `Probe` has you make the connections yourself by tapping them, then run a script that only does the blinking (or whatever that project does). `MicroPython` is one script that makes the connections too. The parts, the picture and what should happen are the same for both.
 
-Run the scripts from [JumperIDE](https://ide.jumperless.org/) or from the MicroPython REPL ([Running an example](08.5-examples.md#running-an-example) has how to connect). They all loop forever, so press `Run` again to stop one, or `Ctrl+Q` if you're in the terminal.
+If you're reading this in Chrome or Edge on a computer, each script has a `Run this on your Jumperless` button in its corner. The first time, it asks which port to use. Choose the 3rd Jumperless port in that list (on a Mac it reads `port5`, and Windows may not put them in order, so if it says the port didn't answer, try the other ones). After that it just runs, on every page here. It asks again after you restart the browser, plug the board back in, or come back to the docs in a new tab.
+
+Whatever the script prints shows up in a little terminal under it, and you can type in there too. While the script is running, what you type goes to it. After it stops, typing gets you the MicroPython prompt, so you can poke at things (try `gpio_get(2)`).
+
+They all loop forever, so the button turns into `Stop` while one is running. It keeps running if you go to another page, there's a `Stop` in the top right corner of every page.
+
+You can also run them from [JumperIDE](https://ide.jumperless.org/) or from the MicroPython REPL ([Running an example](08.5-examples.md#running-an-example) has how to connect). Press `Run` again to stop one there, or `Ctrl+Q` if you're in the terminal. Only one thing can hold that port at a time, so disconnect JumperIDE before you use the buttons here.
 
 `time`, `math` and all the Jumperless functions are already imported, so the scripts have no `import` lines.
 
