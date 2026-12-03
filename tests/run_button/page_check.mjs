@@ -134,6 +134,12 @@ const caret = (i, line, col) => ev(`(() => { const c = ${CODE(i)}, lines = c.tex
   const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); let n, at = 0;
   while ((n = w.nextNode())) { if (at + n.data.length >= off) { const r = document.createRange(); r.setStart(n, off - at); r.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(r); return lines[${line}]; } at += n.data.length; } })()`);
 const codeText = (i) => ev(`${CODE(i)}.textContent`);
+// The line numbers beside block i: the numbers themselves, and how far (px) number 1 sits from the code's first line.
+const numbers = (i) => ev(`${B(i)}.querySelector(".jl-nums").textContent.trim().split("\\n").join(" ")`);
+const numberOffset = (i) => ev(`(() => { const b = ${B(i)}, c = b.querySelector("pre code"), w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode()) && !n.data.trim());
+  const first = document.createRange(); first.setStart(n, 0); first.setEnd(n, 1);
+  const g = b.querySelector(".jl-nums"), one = document.createRange(); one.setStart(g.firstChild, 0); one.setEnd(g.firstChild, 1);
+  return { dy: Math.round((one.getBoundingClientRect().top - first.getBoundingClientRect().top) * 10) / 10, gap: Math.round(first.getBoundingClientRect().left - one.getBoundingClientRect().right), x: Math.round(one.getBoundingClientRect().left - b.getBoundingClientRect().left) }; })()`);
 const tool = (i, cls) => `${B(i)}.querySelector(".${cls}")`;
 const status = (i) => ev(`(${B(i)}.querySelector(".jl-out-status") || {}).textContent || ""`);
 const chip = () => ev(`document.querySelector(".jl-chip").dataset.state`);
@@ -144,6 +150,9 @@ try {
   // Nothing is written to a port until something is clicked.
   await go("/02-simple-projects/");
   assert.ok(runnableIn("02-simple-projects") > 20, "the build marked this page's scripts");
+  const stamps = readFileSync(path.join(site, "02-simple-projects/index.html"), "utf8").match(/jumperless-run\.(?:js|css)\?v=[0-9a-f]{10}"/g) || [];
+  assert.deepEqual([stamps.length, new Set(stamps.map((x) => x.split("=")[1])).size], [2, 1], "the script and the stylesheet carry one version stamp");
+  assert.equal(await ev('[...document.scripts].some((x) => /jumperless-run\\.js\\?v=/.test(x.src))'), true);
   assert.equal(await ev('document.querySelectorAll(".jl-run").length'), runnableIn("02-simple-projects"), "a button on each script the build marked");
   assert.equal(await ev('document.querySelector(".jl-run").textContent'), "Run this on your Jumperless");
   assert.equal(await chip(), "none");
@@ -315,6 +324,13 @@ try {
   const markup = await ev(`${CODE(0)}.innerHTML`);
   assert.deepEqual(await ev(`[${CODE(0)}.isContentEditable, ${tool(0, "jl-reset")}.hidden, ${tool(0, "jl-naming")}.hidden, ${B(0)}.classList.contains("jl-tall"), getComputedStyle(${tool(0, "jl-file")}).display]`), [true, true, true, false, "none"], "a block nobody has touched shows Run and nothing else");
 
+  // Dim line numbers beside the script, the ones a traceback counts. They are not in the code's text.
+  const count = written.split("\n").length;
+  assert.equal(await numbers(0), Array.from({ length: count }, (_, k) => k + 1).join(" "));
+  let off = await numberOffset(0);
+  assert.ok(Math.abs(off.dy) <= 1 && off.gap >= 4 && off.gap <= 20, "number 1 is level with line 1, just left of it: " + JSON.stringify(off));
+  assert.equal((await codeText(0)).trimEnd(), written, "and the code's text is still only the code");
+
   // A keyboard can tab past the code: Tab only indents once someone is working in it.
   await ev(`${CODE(0)}.focus()`);
   await press("Tab", 9);
@@ -327,6 +343,12 @@ try {
   await caret(0, 0, -1);
   await keys("  # " + "long ".repeat(30));
   assert.deepEqual(await ev(`[${B(0)}.classList.contains("jl-tall"), ${tool(0, "jl-reset")}.hidden]`), [true, false]);
+  off = await numberOffset(0);
+  assert.ok(Math.abs(off.dy) <= 1, "with the Run button on its own row the numbers moved down with the code: " + JSON.stringify(off));
+  await ev(`${CODE(0)}.scrollLeft = 0`);
+  const xAtStart = await ev(`Math.round(${B(0)}.querySelector(".jl-nums").getBoundingClientRect().left - ${B(0)}.getBoundingClientRect().left)`);
+  await ev(`${CODE(0)}.scrollLeft = 300`); // the code element is what scrolls
+  assert.deepEqual(await ev(`[Math.round(${B(0)}.querySelector(".jl-nums").getBoundingClientRect().left - ${B(0)}.getBoundingClientRect().left), ${CODE(0)}.scrollLeft]`), [xAtStart, 300], "the numbers stay put when the code scrolls sideways");
   await scroll(0);
   await shot("9b-long-first-line");
   await click(tool(0, "jl-reset"));
@@ -342,6 +364,7 @@ try {
   const lines = written.split("\n");
   lines.splice(3, 0, '    x = "5"  # (new)    y');
   assert.equal((await codeText(0)).trimEnd(), lines.join("\n"), "Enter went one deeper after the colon, Tab is four spaces");
+  assert.equal(await numbers(0), Array.from({ length: count + 1 }, (_, k) => k + 1).join(" "), "the typed line has a number");
   await caret(0, 0, 8); // in the middle of gpio_set_dir
   await press("Enter", 13, { text: "\r" });
   await press("Backspace", 8);
@@ -413,6 +436,7 @@ try {
   // Reset puts the block back the way the docs have it.
   await click(tool(0, "jl-reset"));
   assert.deepEqual(await ev(`[${CODE(0)}.innerHTML === ${JSON.stringify(markup)}, ${tool(0, "jl-reset")}.hidden]`), [true, true]);
+  assert.equal(await numbers(0), Array.from({ length: count }, (_, k) => k + 1).join(" "));
   await until("__fake.isOpen.repl === false", "let go after the saves", 13000);
 
   // Other things on a page can send code; they never interrupt a script.

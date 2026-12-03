@@ -640,6 +640,18 @@
     // looks the way it always did and nothing moves under the pointer.
     var tools = make("div", "jl-tools");
     var file = make("div", "jl-file");
+    // Line numbers, the ones a traceback counts ("line 23"). They are an element of their own
+    // beside the code, never part of its text, which is what Run, Save and Download send.
+    var nums = make("div", "jl-nums");
+    var counted = 0;
+    nums.setAttribute("aria-hidden", "true");
+    function number() {
+      var text = code.textContent, n = Math.max(1, text.split("\n").length - (text.slice(-1) === "\n" ? 1 : 0));
+      if (n === counted) return;
+      counted = n;
+      for (var out = "", i = 1; i <= n; i++) out += i + "\n";
+      nums.textContent = out;
+    }
     var naming = make("span", "jl-naming");
     var nameField = make("input", "jl-name");
     var reset = make("button", "jl-tool jl-reset", "Reset");
@@ -808,6 +820,11 @@
       measure.font = font.fontStyle + " " + font.fontWeight + " " + font.fontSize + " " + font.fontFamily;
       var first = measure.measureText(code.textContent.split("\n")[0]).width;
       block.classList.toggle("jl-tall", code.getBoundingClientRect().left - pre.getBoundingClientRect().left + parseFloat(font.paddingLeft) + first > pre.clientWidth - tools.offsetWidth - 16);
+      // the numbers sit in the code's left margin, in its font, level with its first line
+      nums.style.font = measure.font;
+      nums.style.lineHeight = font.lineHeight;
+      nums.style.top = code.getBoundingClientRect().top - block.getBoundingClientRect().top + parseFloat(font.paddingTop) + "px";
+      nums.style.backgroundColor = getComputedStyle(pre).backgroundColor; // code scrolled sideways passes under them
     }
     function scriptText() { return code.textContent.replace(/\s+$/, "") + "\n"; }
     function scriptName() { return nameField.value.replace(/\.py$/i, "").replace(/[^A-Za-z0-9_]+/g, "_"); }
@@ -836,12 +853,14 @@
       armed = true;
       reset.hidden = code.textContent === originalText;
       block.classList.toggle("jl-edited", !reset.hidden);
+      number();
       makeRoom();
     });
     reset.addEventListener("click", function () {
       code.innerHTML = original;
       reset.hidden = true;
       block.classList.remove("jl-edited");
+      number();
       makeRoom();
     });
 
@@ -886,7 +905,9 @@
     });
 
     block.insertBefore(tools, pre);
+    block.insertBefore(nums, pre);
     block.insertBefore(file, pre.nextSibling);
+    number();
     // measured again whenever the block's width changes, which includes its tab being shown
     if (window.ResizeObserver) new ResizeObserver(makeRoom).observe(pre);
     makeRoom();

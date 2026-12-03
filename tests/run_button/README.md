@@ -23,6 +23,7 @@ Measured 2026-12-03 with Chrome 158 on macOS and a V5 on firmware 5.7.11.8.
 - **The chooser can't be answered from a script.** DevTools' `DeviceAccess` domain enables and never fires for the serial chooser. The real-board run started from a profile that already had the stored entry.
 - **Chrome takes the port exclusively when it opens it, but a program that already had it open keeps reading.** With another program on the REPL port too, 3 of 20 runs came through whole. The exclusive flag then stays on the port after Chrome closes it, for as long as the other program holds it, and Chrome's own next open is refused: 0 of 10.
 - **A hidden page's timers run about a second late**, so a hidden page lets go of the port at once instead of after 10 s.
+- **Read the Docs' CDN keeps the script and the stylesheet for 30 minutes** (`max-age=1800`) and did not drop them when the site was rebuilt: after a push the plain URLs went on serving the old files while the page itself was new. So `docs/runnable_blocks.py` puts one version stamp, made from both files, on both URLs (`jumperless-run.js?v=...`).
 
 ## Editing a block
 
@@ -31,6 +32,7 @@ Checked in headless Chrome 158 (`page_check.mjs` holds it there).
 - `contenteditable="plaintext-only"` on the `<code>` is enough: Enter puts a newline character in the text, never a `<br>` or `<div>`, so `textContent` stays exactly what is shown and Run can send it. Undo is the browser's own.
 - What Pygments coloured keeps its colours, and what is typed is plain.
 - The theme starts every line with an empty `span.linenos`, 25px wide. A typed line has none, so in blocks that can be edited those spans are hidden and the code is moved over by the same 25px.
+- Dim line numbers sit in that 25px, the ones a traceback counts (`File "<stdin>", line 23`). They are an element of their own beside the code, never part of its text, so Run, Save and Download still send only the code. The `<code>` element is what scrolls sideways, and the numbers stay where they are while it does.
 - Run stays in the corner. When a block's first line is long enough to reach it, the button gets a row of its own above the code: that is 6 of the 114 runnable blocks on the API reference and none on Simple Projects. `Save to Jumperless`, `Download` and `Reset` are a row under the code that only appears once a block has been clicked into or run, so an untouched page looks the way it did.
 
 ## What the board does
@@ -41,6 +43,8 @@ Same day, same board, on its MicroPython port.
 - `input()` and `sys.stdin.read(1)` get what is typed, Enter included, and `input()` echoes it.
 - What is typed at a script that never reads it stays in the board's buffer and becomes the start of the next script (`junk` then `print(1)` gave `NameError: name 'junk'`). A Ctrl-C in front of the next script clears it, and 25 scripts in a row sent that way were never interrupted by it.
 - On firmware 5.7.11.8 and earlier, Enter on an empty line at the normal prompt prints `SyntaxError: invalid syntax`, and it shows in the block's terminal. The page's handshake sends no Enter because of it.
+- On firmware 5.7.11.8 and earlier, `gpio_set_dir("GPIO_1", True)` raises `TypeError: can't convert str to int`: only `connect()` and the DAC calls took a node's name. Later firmware takes names in the GPIO, PWM and ADC calls too.
+- `connect()` returns `None` whether or not the connection was made. A refused one (`connect("TOP_RAIL", "GPIO_1")`: the firmware won't tie a rail to a GPIO) says so on the main port only, so the block's terminal shows nothing.
 - `print_chip_status()` wrote its 22 KB to the main port and nothing here, so a block whose point is that kind of firmware printout shows an empty terminal. `help()` and `nodes_help()` do write here, as plain text with no colour sequences in it. The terminal's colours were checked with a script's own `print("\x1b[38;5;208m...")`.
 - The script that saves a file (`savePy()` in `jumperless-run.js`) was run on the board through its REPL, not through the browser: 129 bytes with quotes, backslashes, triple quotes, a tab and non-ASCII came back byte for byte, a second save without `replace` answered `exists` and left the file alone, and with `replace` it was replaced. `/python_scripts` is first on the board's import path (`Python_Proper.cpp`), which is why the page refuses names like `time` and `boot`.
 - Connecting took about 105 ms, a `print` 11 ms, Stop 6 ms. An 11 KB script and 27 KB of output arrived whole.
