@@ -5,7 +5,8 @@
  */
 "use strict";
 const assert = require("assert");
-const { Repl } = require("../../docs/jumperless-run.js");
+const { Repl, savePy, RESERVED } = require("../../docs/jumperless-run.js");
+const fs = require("fs"), os = require("os"), path = require("path"), child = require("child_process");
 const { FakeBoard } = require("./fake_board.js");
 
 function bench(answers = true) {
@@ -87,6 +88,26 @@ const STOPPED = /KeyboardInterrupt:\s*$/;
   await sleep(40);
   assert.equal(said, ">>> 1+1\r\n2\n>>> ", "nothing from getting the raw prompt back reaches the terminal");
   assert.equal(await repl.exec('print("raw again")'), "");
+
+  // The script that saves a file: the stand-in board takes it, and real Python runs it.
+  out = "";
+  assert.equal(await repl.exec(savePy("/python_scripts/a.py", "print(1)\n", false), (t) => (out += t)), "");
+  assert.deepEqual([out, b.board.files["/python_scripts/a.py"]], ["saved 9\n", "print(1)\n"]);
+  out = "";
+  await repl.exec(savePy("/python_scripts/a.py", "other\n", false), (t) => (out += t));
+  assert.deepEqual([out, b.board.files["/python_scripts/a.py"]], ["exists\n", "print(1)\n"], "never replaced without being told to");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jl-save-")), target = path.join(dir, "python_scripts", "nasty.py");
+  const nasty = 'print("double", \'single\', """triple""")\n# back\\slash, \\n that is not a line end\ns = \'\'\'é ✓ 日本\'\'\'\n\tx = "\\x1b[31m"\n';
+  const python = (text, replace) => child.execFileSync("python3", ["-I", "-X", "utf8", "-c", savePy(target, text, replace)], { encoding: "utf8" }).trim();
+  assert.equal(python(nasty, false), "saved " + Buffer.byteLength(nasty));
+  assert.equal(fs.readFileSync(target, "utf8"), nasty, "quotes, backslashes and non-ASCII arrive as they were");
+  assert.equal(python("x = 1\n", false), "exists");
+  assert.equal(fs.readFileSync(target, "utf8"), nasty);
+  assert.equal(python("x = 1\n", true), "saved 6");
+  assert.equal(fs.readFileSync(target, "utf8"), "x = 1\n");
+  assert.deepEqual(fs.readdirSync(path.dirname(target)), ["nasty.py"], "no temporary file left behind");
+  fs.rmSync(dir, { recursive: true });
+  assert.ok(RESERVED.test("boot") && RESERVED.test("time") && RESERVED.test("jumperless") && !RESERVED.test("blink_an_led"));
 
   await repl.leave();
   assert.equal(b.board.raw, false, "the REPL is put back in normal mode");

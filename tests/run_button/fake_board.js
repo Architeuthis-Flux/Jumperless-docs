@@ -6,6 +6,7 @@
  *     print("x")    prints x (\x1b in it becomes a real escape character)
  *     while True    prints "tick N" every 20 ms until Ctrl-C
  *     input("p")    prints p, echoes what is typed, and prints "got <line>" at Enter
+ *     _jl_save      the page's save script: writes into this.files, or prints "exists"
  *     boom          ends with a NameError
  *     stubborn      takes 400 ms to give in to Ctrl-C
  * At the normal prompt it echoes, adds two numbers ("1+1"), and answers an
@@ -25,6 +26,8 @@
     this.softResets = 0;
     this.scripts = []; // every script it was given, as text
     this.entered = []; // every line entered at the normal prompt
+    this.files = {}; // path -> text, what the save script wrote
+    this.shortWrite = false; // a write that loses its last bytes
   }
 
   var SYNTAX = 'Traceback (most recent call last):\n  File "<stdin>", line 1\nSyntaxError: invalid syntax\n';
@@ -67,6 +70,17 @@
     var self = this, n = 0, m, print = /print\((["'])(.*?)\1\)/g;
     if (!code) { this.softResets++; this.send("\r\nsoft reboot\r\nraw REPL; CTRL-B to exit\r\n>"); return; }
     this.scripts.push(code);
+    if ((m = /^def _jl_save\(\):[\s\S]*?p, t = ("(?:[^"\\]|\\.)*"), ("(?:[^"\\]|\\.)*")\n/.exec(code))) {
+      var path = JSON.parse(m[1]), body = JSON.parse(m[2]);
+      if (this.files[path] !== undefined && !/if not True:/.test(code)) this.send("exists\n");
+      else {
+        if (this.shortWrite) body = body.slice(0, -3);
+        this.files[path] = body;
+        this.send("saved " + new TextEncoder().encode(body).length + "\n");
+      }
+      this.finish("");
+      return;
+    }
     if (/while True/.test(code)) {
       this.script = { stubborn: /stubborn/.test(code), timer: setInterval(function () { self.send("tick " + n++ + "\n"); }, 20) };
       return;

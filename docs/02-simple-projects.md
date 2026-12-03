@@ -8,6 +8,8 @@ If you're reading this in Chrome or Edge on a computer, each script has a `Run t
 
 Whatever the script prints shows up in a little terminal under it, and you can type in there too. While the script is running, what you type goes to it. After it stops, typing gets you the MicroPython prompt, so you can poke at things (try `gpio_get(2)`).
 
+You can change a script right there in the page before you run it, `Reset` puts it back. `Save to Jumperless` keeps your version on the board in `/python_scripts`, and `Download` gives you the `.py` file.
+
 They all loop forever, so the button turns into `Stop` while one is running. It keeps running if you go to another page, there's a `Stop` in the top right corner of every page.
 
 You can also run them from [JumperIDE](https://ide.jumperless.org/) or from the MicroPython REPL ([Running an example](08.5-examples.md#running-an-example) has how to connect). Press `Run` again to stop one there, or `Ctrl+Q` if you're in the terminal. Only one thing can hold that port at a time, so disconnect JumperIDE before you use the buttons here.

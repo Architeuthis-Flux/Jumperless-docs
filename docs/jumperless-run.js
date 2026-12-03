@@ -189,14 +189,59 @@
     await sleep(60);
   };
 
+  // ---- Saving a script on the board ------------------------------------------
+  // Names the board already uses. boot.py runs at power-up. The rest are the firmware's own
+  // modules (its moduledefs.h) and the ones in /python_scripts/lib: /python_scripts is first
+  // on the import path, so a time.py or a jumperless.py there would be imported in their place.
+  var RESERVED = /^(boot|main|lib|modules|examples|jumperless|jfs|oledgui|rp2|array|binascii|builtins|cmath|collections|deflate|errno|framebuf|gc|hashlib|heapq|io|json|machine|math|micropython|os|platform|random|re|select|string|struct|sys|time|uctypes|weakref|asyncio|onewire|neopixel)$/;
+
+  // The Python that writes text to path, the way JumperIDE's writeFile does:
+  // into a temporary file first, then into place. It prints "exists" if the
+  // file is there and replace is false, otherwise "saved <bytes written>".
+  function savePy(path, text, replace) {
+    return [
+      "def _jl_save():",
+      "    import os",
+      "    p, t = " + JSON.stringify(path) + ", " + JSON.stringify(text),
+      "    try:",
+      "        os.stat(p)",
+      "        if not " + (replace ? "True" : "False") + ":",
+      "            return 'exists'",
+      "    except OSError:",
+      "        pass",
+      "    try:",
+      "        os.mkdir(p[:p.rfind('/')])",
+      "    except OSError:",
+      "        pass",
+      "    f = open(p + '.tmp', 'w')",
+      "    f.write(t)",
+      "    f.close()",
+      "    n = os.stat(p + '.tmp')[6]",
+      "    try:",
+      "        os.remove(p)",
+      "    except OSError:",
+      "        pass",
+      "    os.rename(p + '.tmp', p)",
+      "    return 'saved %d' % n",
+      "try:",
+      "    print(_jl_save())",
+      "finally:",
+      "    del _jl_save",
+    ].join("\n");
+  }
+
   if (typeof module === "object" && module.exports) { // the Node check (tests/run_button)
-    module.exports = { Repl: Repl, BANNER: BANNER };
+    module.exports = { Repl: Repl, BANNER: BANNER, savePy: savePy, RESERVED: RESERVED };
     return;
   }
 
   var serial = navigator.serial;
   if (!serial || window.top !== window.self) return;
   var HERE = ((document.currentScript || {}).src || "").replace(/[^/]*$/, ""); // where this file is served from
+  // Shown beside the browser's port list while it is open. The list is the browser's own and a page
+  // can't change what it says: Chrome names every port after the board ("Jumperless V5") and only
+  // the device path after it tells them apart, which on a Mac ends in port1, port3, port5 or port7.
+  var PICK = /Mac/.test(navigator.platform || "") ? "Pick the one that ends in port5. That's the MicroPython port." : "Pick the 3rd Jumperless port in the list. That's the MicroPython port.";
 
   // ---- The port ------------------------------------------------------------
   // Chrome on a Mac remembers a board, not one of its four ports (Linux should
@@ -291,7 +336,12 @@
   async function connect() {
     var port = replPort;
     var picked = !port;
-    if (picked) port = await serial.requestPort({ filters: USB }); // first thing in the click: the chooser needs it
+    if (picked) {
+      clearTimeout(noteTimer);
+      chipNote.textContent = PICK;
+      try { port = await serial.requestPort({ filters: USB }); } // first thing in the click: the chooser needs it
+      finally { chipNote.textContent = ""; }
+    }
     if (closing) await closing;
     var pipe = null, repl, failure = null;
     try {
@@ -480,6 +530,27 @@
     render();
   }
 
+  // Writes a script into /python_scripts on the board. Resolves "saved <bytes>",
+  // "exists", an error line, or null if the port chooser was closed.
+  async function save(name, text, replace) {
+    if (starting || quieting || job || isRunning()) return "A script is running. Stop it first, then save.";
+    quieting = true;
+    var result = null;
+    try {
+      var l = await acquire();
+      await rawPrompt(l);
+      var out = "";
+      var err = await l.repl.exec(savePy("/python_scripts/" + name + ".py", text, replace), function (t) { out += t; });
+      result = err ? err.trim().split(/\r?\n/).pop() : out.trim();
+    } catch (e) {
+      if (e.name !== "NotFoundError") result = message(e);
+    }
+    quieting = false;
+    releaseSoon();
+    render();
+    return result;
+  }
+
   // The one place that knows what the firmware calls it.
   function pointAt(name) { return "point_at(" + JSON.stringify(name) + ")"; }
 
@@ -557,10 +628,34 @@
     var code = block.querySelector("code");
     if (!pre || !code) return;
     block.classList.add("jl-block");
-    var button = document.createElement("button");
-    button.type = "button";
-    button.className = "jl-run";
-    button.textContent = RUN_LABEL;
+    function make(tag, cls, text) {
+      var el = document.createElement(tag);
+      if (tag === "button") el.type = "button";
+      el.className = cls;
+      if (text) el.textContent = text;
+      return el;
+    }
+    // Run sits top right. Save to Jumperless, Download and Reset are a row under the code that
+    // shows once the block has been touched (clicked into or run), so a block nobody is using
+    // looks the way it always did and nothing moves under the pointer.
+    var tools = make("div", "jl-tools");
+    var file = make("div", "jl-file");
+    var naming = make("span", "jl-naming");
+    var nameField = make("input", "jl-name");
+    var reset = make("button", "jl-tool jl-reset", "Reset");
+    var saveButton = make("button", "jl-tool jl-save", "Save to Jumperless");
+    var download = make("button", "jl-tool jl-dl", "Download");
+    var button = make("button", "jl-run", RUN_LABEL);
+    nameField.value = nameFor(block);
+    nameField.spellcheck = false;
+    nameField.setAttribute("aria-label", "Script name");
+    naming.hidden = reset.hidden = true;
+    naming.appendChild(nameField);
+    naming.appendChild(document.createTextNode(".py"));
+    tools.appendChild(button);
+    [naming, saveButton, download, reset].forEach(function (el) { file.appendChild(el); });
+    function touched() { block.classList.add("jl-active"); }
+    block.addEventListener("focusin", touched);
     var panel = null, host, status, ready, term = null, plain = null;
     var held = ""; // a line break that hasn't been shown yet, so one line of output is one line tall
     var most = 0, cell = 0, label = false;
@@ -674,17 +769,140 @@
         show();
         status.textContent = line;
         status.classList.toggle("jl-msg", !!msg); // a message gets its own line, Running / Done sit in the corner
+        status.classList.remove("jl-bad");
         label = !!line && !msg;
+        ready.then(size);
+      },
+      // A line about something other than the run (a save), which leaves the run's state alone.
+      note: function (text, bad) {
+        show();
+        status.textContent = text;
+        status.classList.add("jl-msg");
+        status.classList.toggle("jl-bad", !!bad);
+        label = false;
         ready.then(size);
       },
     };
 
     button.addEventListener("click", function () {
       if (block.dataset.jl === "running") { stop(); return; }
+      touched();
       ui.clear();
       run(code.textContent, ui);
     });
-    block.insertBefore(button, pre);
+
+    // ---- editing ----
+    // The browser edits the code as plain text, undo and all. What Pygments coloured
+    // keeps its colours, and what is typed is plain.
+    var original = code.innerHTML, originalText = code.textContent;
+    var armed = false; // Tab indents only once the reader is working in the code, so a keyboard can still tab past it
+    code.contentEditable = "plaintext-only";
+    code.spellcheck = false;
+    code.setAttribute("autocapitalize", "off");
+    code.setAttribute("aria-label", "Script. You can change it before you run it.");
+
+    // If the first line is long enough to run under the Run button, the button gets a row of its own.
+    function makeRoom() {
+      if (!pre.clientWidth) return; // in a tab that isn't showing
+      var font = getComputedStyle(code);
+      measure.font = font.fontStyle + " " + font.fontWeight + " " + font.fontSize + " " + font.fontFamily;
+      var first = measure.measureText(code.textContent.split("\n")[0]).width;
+      block.classList.toggle("jl-tall", code.getBoundingClientRect().left - pre.getBoundingClientRect().left + parseFloat(font.paddingLeft) + first > pre.clientWidth - tools.offsetWidth - 16);
+    }
+    function scriptText() { return code.textContent.replace(/\s+$/, "") + "\n"; }
+    function scriptName() { return nameField.value.replace(/\.py$/i, "").replace(/[^A-Za-z0-9_]+/g, "_"); }
+
+    code.addEventListener("pointerdown", function () { armed = true; });
+    code.addEventListener("blur", function () { armed = false; });
+    code.addEventListener("keydown", function (e) {
+      if (e.isComposing) return;
+      if (e.key === "Escape") { armed = false; return; } // then Tab moves on
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); button.click(); return; }
+      if (e.key === "Enter") { // keep the line's indent, and go one deeper after a colon
+        var sel = getSelection();
+        if (!sel.rangeCount) return;
+        var before = document.createRange();
+        before.selectNodeContents(code);
+        before.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+        var line = before.toString().split("\n").pop();
+        e.preventDefault();
+        document.execCommand("insertText", false, "\n" + /^[ \t]*/.exec(line)[0] + (/:\s*$/.test(line) ? "    " : ""));
+      } else if (e.key === "Tab" && armed && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        document.execCommand("insertText", false, "    ");
+      }
+    });
+    code.addEventListener("input", function () {
+      armed = true;
+      reset.hidden = code.textContent === originalText;
+      block.classList.toggle("jl-edited", !reset.hidden);
+      makeRoom();
+    });
+    reset.addEventListener("click", function () {
+      code.innerHTML = original;
+      reset.hidden = true;
+      block.classList.remove("jl-edited");
+      makeRoom();
+    });
+
+    // ---- saving ----
+    var replacing = ""; // the name the board said it already has: saving it again replaces it
+    function saveNow() {
+      var name = scriptName();
+      nameField.value = name;
+      if (!/^[A-Za-z]/.test(name)) { ui.note("Give the script a name that starts with a letter.", true); return; }
+      if (RESERVED.test(name)) { ui.note(name + ".py is a name the board already uses. Pick another one.", true); return; }
+      var text = scriptText(), size = new TextEncoder().encode(text).length;
+      saveButton.disabled = true;
+      save(name, text, replacing === name).then(function (result) {
+        saveButton.disabled = false;
+        if (result === null) return;
+        if (result === "exists") {
+          replacing = name;
+          ui.note(name + ".py is already on the board. Save again to replace it.");
+        } else if (result === "saved " + size) {
+          replacing = "";
+          ui.note("Saved as /python_scripts/" + name + ".py. Type /" + name + ".py at the board's main menu to run it.");
+        } else ui.note(/^saved /.test(result) ? "The board wrote " + result.slice(6) + " of " + size + " bytes. Try again." : result || NO_ANSWER, true);
+      });
+    }
+    saveButton.addEventListener("click", function () {
+      if (naming.hidden) { // first the name, with a guess from the heading above
+        naming.hidden = false;
+        nameField.focus();
+        nameField.select();
+        return;
+      }
+      saveNow();
+    });
+    nameField.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); saveNow(); } });
+    nameField.addEventListener("input", function () { replacing = ""; });
+    download.addEventListener("click", function () {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([scriptText()], { type: "text/x-python" }));
+      a.download = (scriptName() || "script") + ".py";
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
+
+    block.insertBefore(tools, pre);
+    block.insertBefore(file, pre.nextSibling);
+    // measured again whenever the block's width changes, which includes its tab being shown
+    if (window.ResizeObserver) new ResizeObserver(makeRoom).observe(pre);
+    makeRoom();
+  }
+
+  var measure = document.createElement("canvas").getContext("2d");
+
+  // A name for the script: the heading it is under ("1. Blink an LED" gives blink_an_led).
+  function nameFor(block) {
+    for (var el = block; el && el !== document.body; el = el.previousElementSibling || el.parentElement) {
+      if (/^H[1-6]$/.test(el.tagName)) {
+        var slug = el.textContent.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[_0-9]+/, "").slice(0, 32).replace(/_+$/, "");
+        return !slug ? "script" : RESERVED.test(slug) ? slug + "_script" : slug;
+      }
+    }
+    return "script";
   }
 
   function boot() {

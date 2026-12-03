@@ -5,6 +5,7 @@
 }
 
 .jl-run,
+.jl-tool,
 .jl-chip button {
   font: 600 11px/1 Lato, proxima-nova, "Helvetica Neue", Arial, sans-serif;
   color: #e8e8e8;
@@ -15,11 +16,14 @@
   cursor: pointer;
 }
 
-.jl-run {
+/* Top right of the block: Run */
+.jl-tools {
   position: absolute;
   top: 6px;
   right: 6px;
   z-index: 2;
+}
+.jl-run {
   opacity: 0.8;
 }
 .jl-run::before {
@@ -32,11 +36,13 @@
   opacity: 1;
 }
 .jl-run:hover,
+.jl-tool:hover,
 .jl-chip button:hover {
   border-color: #46b3a9;
   color: #fff;
 }
-.jl-run:disabled {
+.jl-run:disabled,
+.jl-tool:disabled {
   cursor: default;
   opacity: 0.55;
 }
@@ -49,13 +55,75 @@
   content: "\25A0\00A0"; /* stop */
 }
 
+/* Under the code, once the block has been clicked into or run: the script's name, Save to
+   Jumperless, Download, and Reset when the code has been changed */
+.jl-file {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 6px 12px;
+  border-top: 1px solid #333;
+  background: #1c1c1c;
+}
+.jl-block.jl-active > .jl-file {
+  display: flex;
+}
+.jl-tool {
+  font-weight: 400;
+  color: #c8c8c8;
+}
+.jl-tool[hidden],
+.jl-naming[hidden] {
+  display: none;
+}
+.jl-naming {
+  font: 11px/1 SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #8f8f8f;
+}
+.rst-content .jl-naming input.jl-name {
+  width: 15em;
+  height: auto;
+  margin: 0 1px 0 0;
+  padding: 4px 6px;
+  font: inherit;
+  color: #e8e8e8;
+  background: #161616;
+  border: 1px solid #5a5a5a;
+  border-radius: 4px;
+  box-shadow: none;
+}
+.rst-content .jl-naming input.jl-name:focus {
+  border-color: #46b3a9;
+  outline: none;
+}
+
+/* The code can be edited. The theme starts every line with an empty 25px spacer (where line
+   numbers would go), and a typed line wouldn't have one, so the code is moved over by that
+   much instead (on top of the theme's own 12px). */
+.rst-content div.highlight.jl-block pre code {
+  padding-left: 37px;
+  outline: none;
+}
+.rst-content div.highlight.jl-block pre code span.linenos {
+  display: none;
+}
+.rst-content div.highlight.jl-block:has(pre code:focus) {
+  box-shadow: inset 2px 0 0 #46b3a9;
+}
+/* a first line long enough to reach the buttons: they get a row of their own */
+.rst-content div.highlight.jl-block.jl-tall > pre:first-of-type {
+  padding-top: 40px;
+}
+
 /* The terminal under a block: what the script prints, and where to type */
 /* The code's own bottom margin used to fall outside the block; with the terminal
    after it, it would be a gap inside. */
-.rst-content div.highlight.jl-has-out {
+.rst-content div.highlight.jl-has-out,
+.rst-content div.highlight.jl-active {
   margin-bottom: 16px;
 }
-.rst-content div.highlight.jl-has-out > pre:first-of-type {
+.rst-content div.highlight.jl-has-out > pre:first-of-type,
+.rst-content div.highlight.jl-active > pre:first-of-type {
   margin-bottom: 0;
 }
 .rst-content div.highlight .jl-out {
@@ -102,8 +170,12 @@
 .jl-block[data-jl="running"] .jl-out-status {
   color: #bff08e;
 }
-.jl-block[data-jl="error"] .jl-out-status {
+.jl-block[data-jl="error"] .jl-out-status,
+.jl-out-status.jl-bad {
   color: #ff7e72;
+}
+.jl-block[data-jl="running"] .jl-out-status.jl-msg:not(.jl-bad) {
+  color: #8f8f8f;
 }
 /* without xterm.js (it couldn't be fetched) the output is plain text */
 .rst-content div.highlight pre.jl-out-text {
@@ -171,7 +243,7 @@
   display: none;
 }
 @media print {
-  .jl-run,
+  .jl-tools,
   .jl-chip,
   .jl-out {
     display: none !important;

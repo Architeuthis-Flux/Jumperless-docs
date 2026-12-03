@@ -12,7 +12,7 @@
  * The ports are built on real ReadableStream / WritableStream, and close()
  * refuses while either is locked, the way Web Serial does. The grant, the order
  * and what the board was doing are kept in localStorage, so they survive a page
- * load the way the real ones do. window.__fake has the knobs (pick, busy, mute,
+ * load the way the real ones do. window.__fake has the knobs (pick, busy, mute, wait,
  * restart(), replug()) and the counters.
  */
 (function () {
@@ -85,6 +85,7 @@
     requestPort: async function (options) {
       fake.requests++;
       fake.filters = options && options.filters;
+      if (fake.wait) await new Promise(function (r) { setTimeout(r, fake.wait); }); // the list is open, nobody has picked yet
       if (!fake.pick) throw new DOMException("No port selected by the user.", "NotFoundError");
       var list = granted();
       if (!perPort()) grant(NAMES);

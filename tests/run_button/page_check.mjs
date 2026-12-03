@@ -109,14 +109,32 @@ async function untilOut(i, re, what, ms = 6000) {
 const rows = (i) => ev(`(() => { const h = ${B(i)}.querySelector(".jl-term"), s = h.querySelector(".xterm-screen"); return Math.round(h.offsetHeight / (s.offsetHeight / 16) * 10) / 10; })()`);
 const extra = (i) => ev(`${B(i)}.querySelector(".jl-out").offsetHeight - ${B(i)}.querySelector(".jl-term").offsetHeight`);
 // Keys into the block's terminal, the way a keyboard sends them.
-async function type(i, text) {
-  await ev(`${B(i)}.querySelector(".jl-term textarea").focus()`);
+async function keys(text) {
   for (const ch of text) {
-    const enter = ch === "\r";
-    await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: enter ? "Enter" : ch, code: enter ? "Enter" : "", windowsVirtualKeyCode: enter ? 13 : ch.toUpperCase().charCodeAt(0), text: ch });
-    await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: enter ? "Enter" : ch, code: enter ? "Enter" : "", windowsVirtualKeyCode: enter ? 13 : ch.toUpperCase().charCodeAt(0) });
+    const enter = ch === "\r", vk = enter ? 13 : /[a-z0-9]/i.test(ch) ? ch.toUpperCase().charCodeAt(0) : 0;
+    await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: enter ? "Enter" : ch, code: enter ? "Enter" : "", windowsVirtualKeyCode: vk, text: ch });
+    await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: enter ? "Enter" : ch, code: enter ? "Enter" : "", windowsVirtualKeyCode: vk });
   }
 }
+async function type(i, text) {
+  await ev(`${B(i)}.querySelector(".jl-term textarea").focus()`);
+  await keys(text);
+}
+const press = (key, vk, extra = {}) => cdp("Input.dispatchKeyEvent", { type: "keyDown", key, code: key, windowsVirtualKeyCode: vk, ...extra });
+// The block's code, for editing: a real click in it, and the caret put at a line and column (-1 is the line's end).
+const CODE = (i) => `${B(i)}.querySelector("pre code")`;
+async function clickCode(i) {
+  await ev(`${CODE(i)}.scrollIntoView({block: "center"})`);
+  await sleep(120);
+  const r = await ev(`(() => { const b = ${CODE(i)}.getBoundingClientRect(); return { x: b.left + 60, y: b.top + 8 }; })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 });
+}
+const caret = (i, line, col) => ev(`(() => { const c = ${CODE(i)}, lines = c.textContent.split("\\n"); let off = ${col} < 0 ? lines[${line}].length : ${col};
+  for (let k = 0; k < ${line}; k++) off += lines[k].length + 1;
+  const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); let n, at = 0;
+  while ((n = w.nextNode())) { if (at + n.data.length >= off) { const r = document.createRange(); r.setStart(n, off - at); r.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(r); return lines[${line}]; } at += n.data.length; } })()`);
+const codeText = (i) => ev(`${CODE(i)}.textContent`);
+const tool = (i, cls) => `${B(i)}.querySelector(".${cls}")`;
 const status = (i) => ev(`(${B(i)}.querySelector(".jl-out-status") || {}).textContent || ""`);
 const chip = () => ev(`document.querySelector(".jl-chip").dataset.state`);
 const scroll = (i) => ev(`${B(i)}.scrollIntoView({block: "center"})`);
@@ -161,12 +179,15 @@ try {
   assert.equal(await chip(), "none", "after a reload nothing is remembered from the failed picks");
   assert.deepEqual(await ev("[__fake.opens, __fake.sent.length, window.name]"), [0, 0, ""]);
 
-  // The right port: output, then Done.
-  await ev('__fake.pick = "repl"');
+  // The right port: output, then Done. While the browser's list is open, the page says which entry to pick.
+  await ev('__fake.pick = "repl"; __fake.wait = 400');
   await setCode(0, 'print("hello from the board")');
   await run(0);
+  await until(`/port5|3rd Jumperless port/.test(document.querySelector(".jl-chip-note").textContent)`, "the hint beside the port list", 2000);
+  await ev("__fake.wait = 0");
   await until(`${B(0)}.dataset.jl === "done"`, "first run done");
   assert.equal(await outText(0), "hello from the board");
+  assert.equal(await ev('document.querySelector(".jl-chip-note").textContent'), "", "the hint goes when the list does");
   assert.deepEqual([await rows(0), (await extra(0)) < 20], [1, true], "one line of output is one row tall, and Done takes no row");
   assert.equal(await status(0), "Done");
   assert.equal(await chip(), "ready");
@@ -222,7 +243,7 @@ try {
   await run(0);
   await until(`${B(0)}.dataset.jl === "done"`, "colours");
   assert.equal(await outText(0), "red and green");
-  await sleep(100); // drawn on the next frame
+  await until(`!!${B(0)}.querySelector(".xterm-rows .xterm-bold")`, "the terminal to draw", 3000).catch(() => {}); // drawn on a later frame
   assert.deepEqual(await ev(`[(${B(0)}.querySelector(".xterm-rows .xterm-fg-1") || {}).textContent, (${B(0)}.querySelector(".xterm-rows .xterm-bold") || {}).textContent]`), ["red", "green"], "drawn as red text and bold text");
   await scroll(0);
   await shot("4c-colours");
@@ -287,6 +308,112 @@ try {
   await setCode(0, 'print("back again")');
   await run(0);
   await until(`${B(0)}.dataset.jl === "done"`, "run after the tab keys");
+
+  // ---- Editing a block, saving it to the board, downloading it ----
+  await go("/02-simple-projects/");
+  const written = fence("02-simple-projects.md", 0);
+  const markup = await ev(`${CODE(0)}.innerHTML`);
+  assert.deepEqual(await ev(`[${CODE(0)}.isContentEditable, ${tool(0, "jl-reset")}.hidden, ${tool(0, "jl-naming")}.hidden, ${B(0)}.classList.contains("jl-tall"), getComputedStyle(${tool(0, "jl-file")}).display]`), [true, true, true, false, "none"], "a block nobody has touched shows Run and nothing else");
+
+  // A keyboard can tab past the code: Tab only indents once someone is working in it.
+  await ev(`${CODE(0)}.focus()`);
+  await press("Tab", 9);
+  await sleep(100);
+  assert.deepEqual(await ev(`[document.activeElement === ${CODE(0)}, ${CODE(0)}.textContent.trimEnd() === ${JSON.stringify(written)}]`), [false, true]);
+
+  // A first line long enough to reach the buttons gives them a row of their own. Reset undoes it.
+  await clickCode(0);
+  assert.equal(await ev(`getComputedStyle(${tool(0, "jl-file")}).display`), "flex", "clicked into: the row with Save and Download is there");
+  await caret(0, 0, -1);
+  await keys("  # " + "long ".repeat(30));
+  assert.deepEqual(await ev(`[${B(0)}.classList.contains("jl-tall"), ${tool(0, "jl-reset")}.hidden]`), [true, false]);
+  await scroll(0);
+  await shot("9b-long-first-line");
+  await click(tool(0, "jl-reset"));
+  assert.deepEqual(await ev(`[${CODE(0)}.innerHTML === ${JSON.stringify(markup)}, ${tool(0, "jl-reset")}.hidden, ${B(0)}.classList.contains("jl-tall")]`), [true, true, false]);
+
+  // Typing: the text stays exactly what is shown (no <br> or <div>), Enter keeps the indent, undo is the browser's.
+  await clickCode(0);
+  await caret(0, 2, -1); // the end of "while True:"
+  await press("Enter", 13, { text: "\r" });
+  await keys('x = "5"  # (new)');
+  await press("Tab", 9);
+  await keys("y");
+  const lines = written.split("\n");
+  lines.splice(3, 0, '    x = "5"  # (new)    y');
+  assert.equal((await codeText(0)).trimEnd(), lines.join("\n"), "Enter went one deeper after the colon, Tab is four spaces");
+  await caret(0, 0, 8); // in the middle of gpio_set_dir
+  await press("Enter", 13, { text: "\r" });
+  await press("Backspace", 8);
+  assert.equal((await codeText(0)).trimEnd(), lines.join("\n"), "Enter in the middle of a line, and Backspace joins it again");
+  const beforeUndo = await codeText(0);
+  await caret(0, 3, -1);
+  await keys("z");
+  assert.notEqual(await codeText(0), beforeUndo);
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4, commands: ["undo"] });
+  assert.equal(await codeText(0), beforeUndo, "undo is the browser's own");
+  assert.deepEqual(await ev(`[${CODE(0)}.querySelectorAll("br, div").length, ${CODE(0)}.innerText.trimEnd() === ${CODE(0)}.textContent.trimEnd(), ${tool(0, "jl-reset")}.hidden]`), [0, true, false]);
+  await scroll(0);
+  await shot("9-edited");
+
+  // Run sends what is in the block now.
+  await run(0);
+  await until(`${B(0)}.dataset.jl === "running"`, "edited script running");
+  assert.equal(await ev("__fake.board.scripts[__fake.board.scripts.length - 1]"), lines.join("\n"));
+
+  // Save is refused while a script runs, and nothing is written.
+  await click(tool(0, "jl-save"));
+  assert.deepEqual(await ev(`[${tool(0, "jl-naming")}.hidden, ${tool(0, "jl-name")}.value, document.activeElement === ${tool(0, "jl-name")}]`), [false, "blink_an_led", true], "first the name, guessed from the heading");
+  await click(tool(0, "jl-save"));
+  await until(`/is running/.test(${B(0)}.querySelector(".jl-out-status").textContent)`, "save refused while running");
+  assert.deepEqual(await ev(`[Object.keys(__fake.board.files), ${B(0)}.dataset.jl, ${B(0)}.querySelector(".jl-run").textContent, !!__fake.board.script]`), [[], "running", "Stop", true], "and the script and its Stop are left alone");
+  await run(0);
+  await until(`${B(0)}.dataset.jl === "stopped"`, "stopped");
+
+  // Saved: the board has the text of the block, and says how to run it.
+  await click(tool(0, "jl-save"));
+  await until(`/^Saved as \\/python_scripts\\/blink_an_led\\.py/.test(${B(0)}.querySelector(".jl-out-status").textContent)`, "saved");
+  assert.equal(await ev(`__fake.board.files["/python_scripts/blink_an_led.py"]`), lines.join("\n") + "\n");
+  assert.match(await status(0), /Type \/blink_an_led\.py at the board's main menu/);
+  // Again under the same name: asks first, and replaces at the second click.
+  await caret(0, 3, -1);
+  await ev(`${CODE(0)}.focus()`);
+  await keys("2");
+  await click(tool(0, "jl-save"));
+  await until(`/already on the board/.test(${B(0)}.querySelector(".jl-out-status").textContent)`, "asked before replacing");
+  assert.equal(await ev(`__fake.board.files["/python_scripts/blink_an_led.py"]`), lines.join("\n") + "\n", "not replaced yet");
+  await click(tool(0, "jl-save"));
+  await until(`/^Saved as/.test(${B(0)}.querySelector(".jl-out-status").textContent)`, "replaced");
+  assert.equal(await ev(`__fake.board.files["/python_scripts/blink_an_led.py"]`), (await codeText(0)).trimEnd() + "\n");
+  // Names: boot.py and module names are refused, anything but letters, digits and _ is cleaned.
+  for (const bad of ["boot", "time", "9lives"]) {
+    await ev(`${tool(0, "jl-name")}.value = ${JSON.stringify(bad)}`);
+    await click(tool(0, "jl-save"));
+    await until(`/already uses|starts with a letter/.test(${B(0)}.querySelector(".jl-out-status.jl-bad").textContent)`, "refused " + bad);
+    await ev(`${B(0)}.querySelector(".jl-out-status").textContent = ""`);
+  }
+  assert.deepEqual(await ev("Object.keys(__fake.board.files)"), ["/python_scripts/blink_an_led.py"]);
+  await ev(`${tool(0, "jl-name")}.value = "my blink!.py"`);
+  await click(tool(0, "jl-save"));
+  await until(`/^Saved as \\/python_scripts\\/my_blink_\\.py/.test(${B(0)}.querySelector(".jl-out-status").textContent)`, "cleaned name saved");
+  // A write that comes up short is not called saved.
+  await ev(`__fake.board.shortWrite = true; ${tool(0, "jl-name")}.value = "short"`);
+  await click(tool(0, "jl-save"));
+  await until(`/wrote \\d+ of \\d+ bytes/.test(${B(0)}.querySelector(".jl-out-status").textContent)`, "short write noticed");
+  await ev("__fake.board.shortWrite = false");
+  assert.equal(await ev("__fake.board.softResets"), 0);
+
+  // Download: the same text, as a .py file with the name in the field.
+  await ev(`window.__dl = []; const make = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => { b.text().then((t) => window.__dl.push(t)); return make(b); };
+    const go = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dlName = this.download; else go.call(this); }; ${tool(0, "jl-name")}.value = "blink_an_led"`);
+  await click(tool(0, "jl-dl"));
+  await until("window.__dl.length === 1", "download made");
+  assert.deepEqual(await ev("[window.__dl[0], window.__dlName]"), [(await codeText(0)).trimEnd() + "\n", "blink_an_led.py"]);
+
+  // Reset puts the block back the way the docs have it.
+  await click(tool(0, "jl-reset"));
+  assert.deepEqual(await ev(`[${CODE(0)}.innerHTML === ${JSON.stringify(markup)}, ${tool(0, "jl-reset")}.hidden]`), [true, true]);
+  await until("__fake.isOpen.repl === false", "let go after the saves", 13000);
 
   // Other things on a page can send code; they never interrupt a script.
   await ev(`document.body.insertAdjacentHTML("beforeend", '<a id="q" data-jl-run="print(\\'quiet\\')">q</a><span id="p" data-jl-point="wheel">wheel</span>')`);
@@ -398,6 +525,11 @@ try {
   await until(`${B(0)}.dataset.jl === "done"`, "asked again after the replug");
   assert.equal(await ev("__fake.requests"), 2);
   assert.equal(await ev('document.querySelectorAll(".jl-run").length'), runnableIn("04-oled"), "the OLED page's scripts");
+  // The code starts where it did before it could be edited (the theme's per-line spacer is gone, the code moved over).
+  assert.ok(Math.abs(await ev(`(() => {
+    const left = (b) => { const w = document.createTreeWalker(b.querySelector("pre code"), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode()) && !n.data.trim()); const r = document.createRange(); r.setStart(n, 0); r.setEnd(n, 1); return r.getBoundingClientRect().left - b.querySelector("pre").getBoundingClientRect().left; };
+    const blocks = [...document.querySelectorAll("div.highlight")].filter((b) => b.offsetParent && /^\\S/.test(b.querySelector("pre code").textContent));
+    return left(blocks.find((b) => b.classList.contains("jl-block"))) - left(blocks.find((b) => !b.classList.contains("jl-block") && b.querySelector("span.linenos"))); })()`)) < 0.6, "runnable and other blocks line up");
 
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
   await ev("scrollTo(0, 0)");
@@ -463,4 +595,8 @@ try {
   chrome.kill("SIGKILL");
   try { execSync(`pkill -f ${JSON.stringify(profile)}`); } catch (_) { /* nothing left */ }
 }
-if (failed) { console.error(failed); process.exit(1); }
+if (failed) {
+  console.error(failed);
+  if ("actual" in failed) console.error("actual:  ", JSON.stringify(failed.actual), "\nexpected:", JSON.stringify(failed.expected));
+  process.exit(1);
+}
