@@ -28,6 +28,8 @@ The picture in each project shows where the parts go and which rows get connecte
 
 The part values are loose. Most projects have a "Don't have these parts?" box with the range that works and what else you can use.
 
+They're in an order that changes as little on the breadboard as it can. Most of them only add a part to what the one before left there, and nothing comes out until project 12.
+
 ## 1. Blink an LED
 
 Parts: an LED and a resistor (330Ω or anything close).
@@ -89,82 +91,13 @@ Go further:
 - [GPIO Animations](09.8-odds-and-ends.md#gpio-animations) - what the red and green on the row mean
 - [Stopping a script](08-micropython.md#stopping-a-script) - the stop keys, and why `finally` runs
 
-## 2. Button Turns an LED On
-
-Parts: the LED and resistor from project 1, and a tact switch.
-
-??? note "Don't have these parts?"
-    - Any pushbutton or switch works. One with 2 legs goes in `row 28` and `row 30`.
-    - No switch at all: put one end of a wire in `row 30` and touch the other end to `row 28`.
-
-Physical setup:
-
-1. Leave the LED and resistor in `row 10`, `11` and `12`.
-2. Put the tact switch across the middle gap, with its top legs in `row 28` and `row 30` and its bottom legs in `row 58` and `row 60` (it skips `row 29`).
-
-![Where the parts go: the LED and resistor in rows 10 to 12, and the tact switch across the middle gap in rows 28, 30, 58 and 60](assets/projects/project-02.svg)
-
-=== "Probe"
-
-    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
-    2. Click `Connect` on the probe.
-    3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
-    4. Tap `row 12`, then a rail's `-` pad.
-    5. Tap the `GPIO` pad, then the left side of the `2` (input), then `row 28`.
-    6. Tap `row 30`, then a rail's `-` pad.
-    7. Click `Connect` again to go back to idle.
-
-    Then run this:
-
-    ```jython
-    gpio_set_dir(1, OUTPUT)
-    gpio_set_dir(2, INPUT)
-    gpio_set_pull(2, "PULLUP")
-
-    while True:
-        pressed = gpio_get(2) == LOW
-        gpio_set(1, pressed)
-        time.sleep(0.02)
-    ```
-
-=== "MicroPython"
-
-    ```jython
-    nodes_clear()
-    connect(GPIO_1, 10)
-    connect(GND, 12)
-    connect(GPIO_2, 28)
-    connect(GND, 30)
-
-    gpio_set_dir(1, OUTPUT)
-    gpio_set_dir(2, INPUT)
-    gpio_set_pull(2, "PULLUP")
-
-    while True:
-        pressed = gpio_get(2) == LOW
-        gpio_set(1, pressed)
-        time.sleep(0.02)
-    ```
-
-The LED should be on for as long as you hold the button.
-
-**Why `== LOW`?** `gpio_get()` has 3 answers, `HIGH`, `LOW` and `FLOATING`, and only `HIGH` counts as true, so `not gpio_get(2)` can't tell a pressed button from a pin with nothing driving it.
-
-The switch is where the reaction game in the [Examples](08.5-examples.md#interrupts) wants it, so that one runs with no changes after this.
-
-Go further:
-
-- [`gpio_get()`](09.5-micropythonAPIreference.md#gpio_get) and [`gpio_set_pull()`](09.5-micropythonAPIreference.md#gpio_set_pull) - the pulls, and when a read comes back `FLOATING`
-- [Formatted Output and Custom Types](08-micropython.md#formatted-output-and-custom-types) - how `HIGH`, `LOW` and `FLOATING` behave in an `if`
-- [Interrupts](08.5-examples.md#interrupts) - catching the press the instant it happens instead of checking in a loop, including the reaction game
-
-## 3. Fade an LED
+## 2. Fade an LED
 
 Parts: the LED and resistor from project 1.
 
 Physical setup: leave the LED and resistor in `row 10`, `11` and `12`.
 
-![Where the parts go: the LED and resistor in rows 10, 11 and 12](assets/projects/project-03.svg)
+![Where the parts go: the LED and resistor in rows 10, 11 and 12](assets/projects/project-02.svg)
 
 === "Probe"
 
@@ -221,7 +154,152 @@ Go further:
 - [`pwm()`](09.5-micropythonAPIreference.md#pwm) - the frequency range, and the slow PWM under 10Hz
 - [Seeing all the pins at once](05.7-gpio.md#seeing-all-the-pins-at-once) - the OLED page with every GPIO on it
 
-## 4. Three-LED Traffic Light
+## 3. Button Turns an LED On
+
+Parts: the LED and resistor from project 1, and a tact switch.
+
+??? note "Don't have these parts?"
+    - Any pushbutton or switch works. One with 2 legs goes in `row 28` and `row 30`.
+    - No switch at all: put one end of a wire in `row 30` and touch the other end to `row 28`.
+
+Physical setup:
+
+1. Leave the LED and resistor in `row 10`, `11` and `12`.
+2. Put the tact switch across the middle gap, with its top legs in `row 28` and `row 30` and its bottom legs in `row 58` and `row 60` (it skips `row 29`).
+
+![Where the parts go: the LED and resistor in rows 10 to 12, and the tact switch across the middle gap in rows 28, 30, 58 and 60](assets/projects/project-03.svg)
+
+=== "Probe"
+
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
+    2. Click `Connect` on the probe.
+    3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
+    4. Tap `row 12`, then a rail's `-` pad.
+    5. Tap the `GPIO` pad, then the left side of the `2` (input), then `row 28`.
+    6. Tap `row 30`, then a rail's `-` pad.
+    7. Click `Connect` again to go back to idle.
+
+    Then run this:
+
+    ```jython
+    gpio_set_dir(1, OUTPUT)
+    gpio_set_dir(2, INPUT)
+    gpio_set_pull(2, "PULLUP")
+
+    while True:
+        pressed = gpio_get(2) == LOW
+        gpio_set(1, pressed)
+        time.sleep(0.02)
+    ```
+
+=== "MicroPython"
+
+    ```jython
+    nodes_clear()
+    connect(GPIO_1, 10)
+    connect(GND, 12)
+    connect(GPIO_2, 28)
+    connect(GND, 30)
+
+    gpio_set_dir(1, OUTPUT)
+    gpio_set_dir(2, INPUT)
+    gpio_set_pull(2, "PULLUP")
+
+    while True:
+        pressed = gpio_get(2) == LOW
+        gpio_set(1, pressed)
+        time.sleep(0.02)
+    ```
+
+The LED should be on for as long as you hold the button.
+
+**Why `== LOW`?** `gpio_get()` has 3 answers, `HIGH`, `LOW` and `FLOATING`, and only `HIGH` counts as true, so `not gpio_get(2)` can't tell a pressed button from a pin with nothing driving it.
+
+The switch is where the reaction game in the [Examples](08.5-examples.md#interrupts) wants it, so that one runs with no changes after this.
+
+Go further:
+
+- [`gpio_get()`](09.5-micropythonAPIreference.md#gpio_get) and [`gpio_set_pull()`](09.5-micropythonAPIreference.md#gpio_set_pull) - the pulls, and when a read comes back `FLOATING`
+- [Formatted Output and Custom Types](08-micropython.md#formatted-output-and-custom-types) - how `HIGH`, `LOW` and `FLOATING` behave in an `if`
+- [Interrupts](08.5-examples.md#interrupts) - catching the press the instant it happens instead of checking in a loop, including the reaction game
+
+## 4. Count Button Presses
+
+Parts: the LED and resistor from project 1, and the tact switch from project 3.
+
+Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and the tact switch in `row 28` and `row 30`.
+
+![Where the parts go: the LED and resistor in rows 10 to 12, and the tact switch across the middle gap in rows 28, 30, 58 and 60](assets/projects/project-04.svg)
+
+=== "Probe"
+
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
+    2. Click `Connect` on the probe.
+    3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
+    4. Tap `row 12`, then a rail's `-` pad.
+    5. Tap the `GPIO` pad, then the left side of the `2` (input), then `row 28`.
+    6. Tap `row 30`, then a rail's `-` pad.
+    7. Click `Connect` again to go back to idle.
+
+    Then run this:
+
+    ```jython
+    gpio_set_dir(1, OUTPUT)
+    gpio_set_dir(2, INPUT)
+    gpio_set_pull(2, "PULLUP")
+
+    count = 0
+    was_pressed = False
+
+    while True:
+        pressed = gpio_get(2) == LOW
+        if pressed and not was_pressed:
+            count += 1
+            gpio_set(1, count % 2)
+            text = "presses = " + str(count)
+            print(text)
+            oled_print(text)
+        was_pressed = pressed
+        time.sleep(0.02)
+    ```
+
+=== "MicroPython"
+
+    ```jython
+    nodes_clear()
+    connect(GPIO_1, 10)
+    connect(GND, 12)
+    connect(GPIO_2, 28)
+    connect(GND, 30)
+
+    gpio_set_dir(1, OUTPUT)
+    gpio_set_dir(2, INPUT)
+    gpio_set_pull(2, "PULLUP")
+
+    count = 0
+    was_pressed = False
+
+    while True:
+        pressed = gpio_get(2) == LOW
+        if pressed and not was_pressed:
+            count += 1
+            gpio_set(1, count % 2)
+            text = "presses = " + str(count)
+            print(text)
+            oled_print(text)
+        was_pressed = pressed
+        time.sleep(0.02)
+    ```
+
+Each press should add 1 to the count and flip the LED. `was_pressed` is what makes a long press count once, without it the count would go up every 20ms for as long as you hold the button.
+
+Go further:
+
+- [Interrupts](08.5-examples.md#interrupts) - `pin_irq_basics.py` counts edges with an interrupt, so a press can't be missed between checks
+- [Using the OLED from MicroPython](04-oled.md#using-the-oled-from-micropython) - text sizes, scrolling, and sending every `print()` to the OLED
+- [`oled_print()`](09.5-micropythonAPIreference.md#oled_print) - everything it takes
+
+## 5. Three-LED Traffic Light
 
 Parts: 3 LEDs and 3 resistors.
 
@@ -235,7 +313,7 @@ Physical setup:
 2. Yellow LED: resistor from `row 15` to `row 16`, long leg in `row 16`, short leg in `row 17`.
 3. Green LED: resistor from `row 20` to `row 21`, long leg in `row 21`, short leg in `row 22`.
 
-![Where the parts go: 3 LEDs with their resistors, in rows 10 to 12, 15 to 17 and 20 to 22](assets/projects/project-04.svg)
+![Where the parts go: 3 LEDs with their resistors, in rows 10 to 12, 15 to 17 and 20 to 22](assets/projects/project-05.svg)
 
 === "Probe"
 
@@ -295,7 +373,251 @@ Go further:
 - [Logic Gates 101](08.5-examples.md#logic-gates-101) - the same 3 GPIOs driving and reading a real chip
 - [Slots](01-getting-started.md#slots) - keep this circuit in one slot and the next project in another
 
-## 5. Read a Potentiometer
+## 6. Count in Binary
+
+Parts: the 3 LEDs and 3 resistors from project 5.
+
+Physical setup: leave the LEDs where project 5 put them, red in `row 10`, `11` and `12`, yellow in `row 15`, `16` and `17`, green in `row 20`, `21` and `22`.
+
+![Where the parts go: 3 LEDs with their resistors, in rows 10 to 12, 15 to 17 and 20 to 22](assets/projects/project-06.svg)
+
+=== "Probe"
+
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
+    2. Click `Connect` on the probe.
+    3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
+    4. Tap the `GPIO` pad, then the right side of the `2` (output), then `row 15`.
+    5. Tap the `GPIO` pad, then the right side of the `3` (output), then `row 20`.
+    6. Tap `row 12`, then a rail's `-` pad.
+    7. Tap `row 17`, then a rail's `-` pad.
+    8. Tap `row 22`, then a rail's `-` pad.
+    9. Click `Connect` again to go back to idle.
+
+    Then run this:
+
+    ```jython
+    for pin in [1, 2, 3]:
+        gpio_set_dir(pin, OUTPUT)
+
+    count = 0
+
+    while True:
+        ones = count & 1
+        twos = (count >> 1) & 1
+        fours = (count >> 2) & 1
+        gpio_set(1, ones)
+        gpio_set(2, twos)
+        gpio_set(3, fours)
+        text = str(count) + " = " + str(fours) + str(twos) + str(ones)
+        print(text)
+        oled_print(text)
+        count = (count + 1) % 8
+        time.sleep(1)
+    ```
+
+=== "MicroPython"
+
+    ```jython
+    nodes_clear()
+    connect(GPIO_1, 10)
+    connect(GPIO_2, 15)
+    connect(GPIO_3, 20)
+    connect(GND, 12)
+    connect(GND, 17)
+    connect(GND, 22)
+
+    for pin in [1, 2, 3]:
+        gpio_set_dir(pin, OUTPUT)
+
+    count = 0
+
+    while True:
+        ones = count & 1
+        twos = (count >> 1) & 1
+        fours = (count >> 2) & 1
+        gpio_set(1, ones)
+        gpio_set(2, twos)
+        gpio_set(3, fours)
+        text = str(count) + " = " + str(fours) + str(twos) + str(ones)
+        print(text)
+        oled_print(text)
+        count = (count + 1) % 8
+        time.sleep(1)
+    ```
+
+The LEDs should count from 0 to 7 in binary, one step a second, with red worth 1, yellow worth 2 and green worth 4.
+
+You can also do this one with no script at all. Once the 3 `GPIO`s are connected (the taps in the `Probe` tab, or run the `MicroPython` script and stop it, the connections stay), the counter in the GPIO menu drives the same pins from the click wheel:
+
+1. With the probe idle, tap `row 10` to highlight it. The OLED should show `GPIO 1 out` and its level, with an `options?` tag.
+
+    ![the OLED showing GPIO 1 out on a row, LOW, with the options? tag](assets/verify/gpio-oled-options-card.png)
+
+2. While the tag is showing, press `Remove` on the probe (or `click` the wheel) and the pin's options open. Turn to `BCD`.
+
+    ![the options for a GPIO, on BCD, with the current count](assets/verify/gpio-oled-options-bcd.png)
+
+3. `Click`. The OLED shows the pins across the top with their levels under them, and the count.
+
+    ![the counter on the OLED counting from 0 to 7, with the 3 rows and the LEDs on them following](assets/projects/project-06-counter.svg)
+
+4. Turn the wheel. Clockwise counts up, and the 3 LEDs follow. `Click` or `hold` to leave.
+
+The first 2 screens are from the [GPIO](05.7-gpio.md#the-counter) page (another pin, another count). The counter is this project's own, with the rows and LEDs under it at each count (`GPIO 1` is the lowest bit). `Click` > `GPIO` > `BCD Counter` > `Count` gets to the same place from the menu. If it counts on some other pins, `GPIO` > `BCD Counter` > `Range` > `Routed` sets it to the ones you just connected.
+
+Go further:
+
+- [The counter](05.7-gpio.md#the-counter) - its `Range` setting, and counting with the logo pads so no menu is open
+- [Status pages](04-oled.md#status-pages) - all ten GPIOs live on the OLED while it counts
+- [Logic Gates 101](08.5-examples.md#logic-gates-101) - something for the counter to drive
+
+## 7. Fade an RGB LED
+
+Parts: a common cathode RGB LED and 3 resistors (330Ω or anything close).
+
+??? note "Don't have these parts?"
+    - 3 separate LEDs do the same job: long legs in `row 3`, `5` and `6`, and all 3 short legs in `row 4`.
+    - The resistors are the same as in project 1: anything from about 100Ω to 1k, or none (then connect the `GPIO`s to `row 3`, `5` and `6`).
+    - A common anode RGB LED (longest leg is `+`) needs `row 4` on the top rail at 3.3V instead of `GND`, and then the levels are upside down: 0 is full brightness.
+
+Physical setup:
+
+1. Put the RGB LED in `row 3`, `4`, `5` and `6`, with its longest leg in `row 4`.
+2. Put the resistors across the middle gap: one from `row 3` to `row 33`, one from `row 5` to `row 35`, and one from `row 6` to `row 36`.
+
+![Where the parts go: the RGB LED in rows 3 to 6, and 3 resistors across the middle gap to rows 33, 35 and 36](assets/projects/project-07.svg)
+
+=== "Probe"
+
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
+    2. Click `Connect` on the probe.
+    3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 33`.
+    4. Tap the `GPIO` pad, then the right side of the `3` (output), then `row 35`.
+    5. Tap the `GPIO` pad, then the right side of the `5` (output), then `row 36`.
+    6. Tap `row 4`, then a rail's `-` pad.
+    7. Click `Connect` again to go back to idle.
+
+    Then run this:
+
+    ```jython
+    RED = 1      # the GPIO each color is on
+    GREEN = 3
+    BLUE = 5
+
+    pwm(RED, 1000, 1)
+    pwm(GREEN, 1000, 0)
+    pwm(BLUE, 1000, 0)
+
+    try:
+        while True:
+            for fading, rising in [(RED, GREEN), (GREEN, BLUE), (BLUE, RED)]:
+                for level in range(0, 101):
+                    pwm_set_duty_cycle(fading, 1 - level / 100)
+                    pwm_set_duty_cycle(rising, level / 100)
+                    time.sleep(0.02)
+    finally:
+        pwm_stop(RED)
+        pwm_stop(GREEN)
+        pwm_stop(BLUE)
+    ```
+
+=== "MicroPython"
+
+    ```jython
+    RED = 1      # the GPIO each color is on
+    GREEN = 3
+    BLUE = 5
+
+    nodes_clear()
+    connect(GPIO_1, 33)
+    connect(GPIO_3, 35)
+    connect(GPIO_5, 36)
+    connect(GND, 4)
+
+    pwm(RED, 1000, 1)
+    pwm(GREEN, 1000, 0)
+    pwm(BLUE, 1000, 0)
+
+    try:
+        while True:
+            for fading, rising in [(RED, GREEN), (GREEN, BLUE), (BLUE, RED)]:
+                for level in range(0, 101):
+                    pwm_set_duty_cycle(fading, 1 - level / 100)
+                    pwm_set_duty_cycle(rising, level / 100)
+                    time.sleep(0.02)
+    finally:
+        pwm_stop(RED)
+        pwm_stop(GREEN)
+        pwm_stop(BLUE)
+    ```
+
+The LED should drift from red to green to blue and back to red, about 6 seconds a lap. If the colors come out in a different order, your LED has its legs in a different order, so swap the numbers at the top.
+
+Go further:
+
+- [Pins that share a timer](05.7-gpio.md#pins-that-share-a-timer) - why the script uses `GPIO 1`, `3` and `5`
+- [Graphic Overlays](09.5-micropythonAPIreference.md#graphic-overlays) - drawing in color on the breadboard's own LEDs from a script
+- [Utilities](08.5-examples.md#utilities) - `test_neopixel.py` drives a strip of addressable LEDs
+
+## 8. Beep a Speaker or Piezo
+
+Parts: a small speaker, a passive piezo buzzer, or a piezo disc.
+
+??? note "Don't have these parts?"
+    - A small speaker, a passive buzzer, a piezo disc or an old earbud all work.
+    - It doesn't have to go across the gap. Any 2 rows work if you change the 25 and 55 in the script, or tap those rows instead.
+
+Physical setup: put it across the middle gap, with one leg in `row 25` and the other in `row 55`.
+
+![Where the parts go: the speaker or piezo across the middle gap, in rows 25 and 55](assets/projects/project-08.svg)
+
+=== "Probe"
+
+    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
+    2. Click `Connect` on the probe.
+    3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 25`.
+    4. Tap `row 55`, then a rail's `-` pad.
+    5. Click `Connect` again to go back to idle.
+
+    Then run this:
+
+    ```jython
+    try:
+        while True:
+            pwm(1, 2000, 0.5)
+            time.sleep(0.2)
+            pwm_stop(1)
+            time.sleep(0.8)
+    finally:
+        pwm_stop(1)
+    ```
+
+=== "MicroPython"
+
+    ```jython
+    nodes_clear()
+    connect(GPIO_1, 25)
+    connect(GND, 55)
+
+    try:
+        while True:
+            pwm(1, 2000, 0.5)
+            time.sleep(0.2)
+            pwm_stop(1)
+            time.sleep(0.8)
+    finally:
+        pwm_stop(1)
+    ```
+
+It should beep once a second. That's the same spot the stylophone in the [Examples](08.5-examples.md#interactive) uses, so you can go straight to playing notes with the probe.
+
+Go further:
+
+- [Interactive](08.5-examples.md#interactive) - the stylophone, and the other examples you play with the probe
+- [`pwm_set_frequency()`](09.5-micropythonAPIreference.md#pwm_set_frequency) - changing the pitch without stopping the tone
+- [Typing the frequency in](05.7-gpio.md#typing-the-frequency-in) - setting an exact frequency on the board
+
+## 9. Read a Potentiometer
 
 Parts: a 10k potentiometer.
 
@@ -311,7 +633,7 @@ Physical setup:
 
 The usual pots have their legs 2 rows apart, which is why it skips `row 41` and `row 43`.
 
-![Where the parts go: the pot's 3 legs in rows 40, 42 and 44](assets/projects/project-05.svg)
+![Where the parts go: the pot's 3 legs in rows 40, 42 and 44](assets/projects/project-09.svg)
 
 === "Probe"
 
@@ -361,144 +683,13 @@ Go further:
 - [Power: rails and DACs](01-getting-started.md#power-rails-and-dacs) - setting the rails and the DACs from the wheel
 - [ADC Animations](09.8-odds-and-ends.md#adc-animations) - the colors an `ADC` row goes through
 
-## 6. Simple Night Light
+## 10. Dim an LED with the Pot
 
-Parts: the LED and resistor from project 1, a photoresistor, and a 10k resistor.
+Parts: the LED and resistor from project 1, and the pot from project 9.
 
-??? note "Don't have these parts?"
-    - The 10k can be anything from about 1k to 100k. It sets where the reading sits in your room's light, so if the LED never switches, try another resistor or change the 1.5 in the script.
-    - No photoresistor: leave the pot from project 5 in. It's on the same 3 rows, and turning it past 1.5V switches the LED.
+Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and the pot in `row 40`, `42` and `44`.
 
-Physical setup:
-
-1. Leave the LED and resistor in `row 10`, `11` and `12`.
-2. Put the photoresistor between `row 40` and `row 42` (where the pot's first 2 legs were).
-3. Put the 10k resistor between `row 42` and `row 44`.
-
-![Where the parts go: the LED and resistor in rows 10 to 12, the photoresistor in rows 40 and 42, and the 10k resistor in rows 42 and 44](assets/projects/project-06.svg)
-
-=== "Probe"
-
-    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
-    2. Click `Connect` on the probe.
-    3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
-    4. Tap `row 12`, then a rail's `-` pad.
-    5. Tap the top rail's `+` pad, then `row 40`.
-    6. Tap the `ADC` pad, then the `0`, then `row 42`.
-    7. Tap `row 44`, then a rail's `-` pad.
-    8. Click `Connect` again to go back to idle.
-
-    Then run this:
-
-    ```jython
-    dac_set(TOP_RAIL, 3.3)
-
-    gpio_set_dir(1, OUTPUT)
-
-    while True:
-        voltage = adc_get(0)
-        gpio_set(1, voltage < 1.5)
-        text = "light = " + str(round(voltage, 3)) + "V"
-        print(text)
-        oled_print(text)
-        time.sleep(0.1)
-    ```
-
-=== "MicroPython"
-
-    ```jython
-    nodes_clear()
-    dac_set(TOP_RAIL, 3.3)
-
-    connect(GPIO_1, 10)
-    connect(GND, 12)
-    connect(TOP_RAIL, 40)
-    connect(ADC0, 42)
-    connect(GND, 44)
-
-    gpio_set_dir(1, OUTPUT)
-
-    while True:
-        voltage = adc_get(0)
-        gpio_set(1, voltage < 1.5)
-        text = "light = " + str(round(voltage, 3)) + "V"
-        print(text)
-        oled_print(text)
-        time.sleep(0.1)
-    ```
-
-The LED should turn on when you cover the photoresistor with your finger. If it never switches, look at what it prints in the light and in the dark and change the 1.5 to something in between.
-
-Go further:
-
-- [Measuring a part](08.6-measuring-a-part.md) - doing this properly: working out what an unknown light sensor is with the ADCs and a DAC
-- [The basics](08.5-examples.md#the-basics) - `voltage_monitor.py` puts an `ADC` reading on the OLED and nothing else
-
-## 7. Beep a Piezo
-
-Parts: a passive piezo buzzer, a piezo disc, or a small speaker.
-
-??? note "Don't have these parts?"
-    - A passive buzzer, a piezo disc, a small speaker or an old earbud all work.
-    - It doesn't have to go across the gap. Any 2 rows work if you change the 25 and 55 in the script, or tap those rows instead.
-
-Physical setup: put it across the middle gap, with one leg in `row 25` and the other in `row 55`.
-
-![Where the parts go: the piezo across the middle gap, in rows 25 and 55](assets/projects/project-07.svg)
-
-=== "Probe"
-
-    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
-    2. Click `Connect` on the probe.
-    3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 25`.
-    4. Tap `row 55`, then a rail's `-` pad.
-    5. Click `Connect` again to go back to idle.
-
-    Then run this:
-
-    ```jython
-    try:
-        while True:
-            pwm(1, 2000, 0.5)
-            time.sleep(0.2)
-            pwm_stop(1)
-            time.sleep(0.8)
-    finally:
-        pwm_stop(1)
-    ```
-
-=== "MicroPython"
-
-    ```jython
-    nodes_clear()
-    connect(GPIO_1, 25)
-    connect(GND, 55)
-
-    try:
-        while True:
-            pwm(1, 2000, 0.5)
-            time.sleep(0.2)
-            pwm_stop(1)
-            time.sleep(0.8)
-    finally:
-        pwm_stop(1)
-    ```
-
-It should beep once a second. That's the same spot the stylophone in the [Examples](08.5-examples.md#interactive) uses, so you can go straight to playing notes with the probe.
-
-Go further:
-
-- [Interactive](08.5-examples.md#interactive) - the stylophone, and the other examples you play with the probe
-- [`pwm_set_frequency()`](09.5-micropythonAPIreference.md#pwm_set_frequency) - changing the pitch without stopping the tone
-- [Typing the frequency in](05.7-gpio.md#typing-the-frequency-in) - setting an exact frequency on the board
-
-## 8. Dim an LED with the Pot
-
-Parts: the LED and resistor from project 1, and the pot from project 5.
-
-Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and put the pot back in `row 40`, `42` and `44`.
-
-![Where the parts go: the LED and resistor in rows 10 to 12 and the pot in rows 40, 42 and 44](assets/projects/project-08.svg)
+![Where the parts go: the LED and resistor in rows 10 to 12 and the pot in rows 40, 42 and 44](assets/projects/project-10.svg)
 
 === "Probe"
 
@@ -591,89 +782,13 @@ Go further:
 - [Net Current Scan API](09.5-micropythonAPIreference.md#net-current-scan-api) - the Jumperless measures the current through every connection, so with the pot in series a script can read what the LED is drawing (PWM rows read `None`)
 - [Measuring things](01-getting-started.md#measuring-things) - `Show` > `Current` measures it from the menu
 
-## 9. Count Button Presses
+## 11. Change the Pitch with the Pot
 
-Parts: the LED and resistor from project 1, and the tact switch from project 2.
+Parts: the speaker or piezo from project 8 and the pot from project 9.
 
-Physical setup: leave the LED and resistor in `row 10`, `11` and `12`, and the tact switch in `row 28` and `row 30`.
+Physical setup: leave the speaker or piezo in `row 25` and `row 55`, and the pot in `row 40`, `42` and `44`.
 
-![Where the parts go: the LED and resistor in rows 10 to 12, and the tact switch across the middle gap in rows 28, 30, 58 and 60](assets/projects/project-09.svg)
-
-=== "Probe"
-
-    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
-    2. Click `Connect` on the probe.
-    3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
-    4. Tap `row 12`, then a rail's `-` pad.
-    5. Tap the `GPIO` pad, then the left side of the `2` (input), then `row 28`.
-    6. Tap `row 30`, then a rail's `-` pad.
-    7. Click `Connect` again to go back to idle.
-
-    Then run this:
-
-    ```jython
-    gpio_set_dir(1, OUTPUT)
-    gpio_set_dir(2, INPUT)
-    gpio_set_pull(2, "PULLUP")
-
-    count = 0
-    was_pressed = False
-
-    while True:
-        pressed = gpio_get(2) == LOW
-        if pressed and not was_pressed:
-            count += 1
-            gpio_set(1, count % 2)
-            text = "presses = " + str(count)
-            print(text)
-            oled_print(text)
-        was_pressed = pressed
-        time.sleep(0.02)
-    ```
-
-=== "MicroPython"
-
-    ```jython
-    nodes_clear()
-    connect(GPIO_1, 10)
-    connect(GND, 12)
-    connect(GPIO_2, 28)
-    connect(GND, 30)
-
-    gpio_set_dir(1, OUTPUT)
-    gpio_set_dir(2, INPUT)
-    gpio_set_pull(2, "PULLUP")
-
-    count = 0
-    was_pressed = False
-
-    while True:
-        pressed = gpio_get(2) == LOW
-        if pressed and not was_pressed:
-            count += 1
-            gpio_set(1, count % 2)
-            text = "presses = " + str(count)
-            print(text)
-            oled_print(text)
-        was_pressed = pressed
-        time.sleep(0.02)
-    ```
-
-Each press should add 1 to the count and flip the LED. `was_pressed` is what makes a long press count once, without it the count would go up every 20ms for as long as you hold the button.
-
-Go further:
-
-- [Interrupts](08.5-examples.md#interrupts) - `pin_irq_basics.py` counts edges with an interrupt, so a press can't be missed between checks
-- [Using the OLED from MicroPython](04-oled.md#using-the-oled-from-micropython) - text sizes, scrolling, and sending every `print()` to the OLED
-- [`oled_print()`](09.5-micropythonAPIreference.md#oled_print) - everything it takes
-
-## 10. Change the Pitch with the Pot
-
-Parts: the piezo from project 7 and the pot from project 5.
-
-Physical setup: leave the piezo in `row 25` and `row 55`, and the pot in `row 40`, `42` and `44`.
-
-![Where the parts go: the piezo in rows 25 and 55 and the pot in rows 40, 42 and 44](assets/projects/project-10.svg)
+![Where the parts go: the speaker or piezo in rows 25 and 55 and the pot in rows 40, 42 and 44](assets/projects/project-11.svg)
 
 === "Probe"
 
@@ -729,9 +844,9 @@ Physical setup: leave the piezo in `row 25` and `row 55`, and the pot in `row 40
         pwm_stop(1)
     ```
 
-Turning the knob should sweep the tone from 200Hz to 2kHz. Swap the pot for the photoresistor and 10k resistor from project 6 (same rows) and the pitch follows the light instead.
+Turning the knob should sweep the tone from 200Hz to 2kHz. The next project swaps the pot for a photoresistor and a 10k resistor on the same rows. Run this one again with those in and the pitch follows the light instead.
 
-The [stylophone](08.5-examples.md#interactive) example plays notes on the same piezo from the probe's pads, with nothing to move.
+The [stylophone](08.5-examples.md#interactive) example plays notes on the same speaker or piezo from the probe's pads, with nothing to move.
 
 Go further:
 
@@ -739,191 +854,78 @@ Go further:
 - [Clickwheel](09.5-micropythonAPIreference.md#clickwheel) - reading the click wheel from a script, for a knob with no pot at all
 - [Pins that share a timer](05.7-gpio.md#pins-that-share-a-timer) - what happens when 2 tones are on neighboring GPIOs
 
-## 11. Count in Binary
+## 12. Simple Night Light
 
-Parts: the 3 LEDs and 3 resistors from project 4.
+Parts: the LED and resistor from project 1, a photoresistor, and a 10k resistor.
 
-Physical setup: leave the LEDs where project 4 put them, red in `row 10`, `11` and `12`, yellow in `row 15`, `16` and `17`, green in `row 20`, `21` and `22`.
+??? note "Don't have these parts?"
+    - The 10k can be anything from about 1k to 100k. It sets where the reading sits in your room's light, so if the LED never switches, try another resistor or change the 1.5 in the script.
+    - No photoresistor: leave the pot from project 9 in. It's on the same 3 rows, and turning it past 1.5V switches the LED.
 
-![Where the parts go: 3 LEDs with their resistors, in rows 10 to 12, 15 to 17 and 20 to 22](assets/projects/project-11.svg)
+Physical setup:
+
+1. Leave the LED and resistor in `row 10`, `11` and `12`.
+2. Take the pot out and put the photoresistor between `row 40` and `row 42` (where the pot's first 2 legs were).
+3. Put the 10k resistor between `row 42` and `row 44`.
+
+![Where the parts go: the LED and resistor in rows 10 to 12, the photoresistor in rows 40 and 42, and the 10k resistor in rows 42 and 44](assets/projects/project-12.svg)
 
 === "Probe"
 
     1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
     2. Click `Connect` on the probe.
     3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 10`.
-    4. Tap the `GPIO` pad, then the right side of the `2` (output), then `row 15`.
-    5. Tap the `GPIO` pad, then the right side of the `3` (output), then `row 20`.
-    6. Tap `row 12`, then a rail's `-` pad.
-    7. Tap `row 17`, then a rail's `-` pad.
-    8. Tap `row 22`, then a rail's `-` pad.
-    9. Click `Connect` again to go back to idle.
+    4. Tap `row 12`, then a rail's `-` pad.
+    5. Tap the top rail's `+` pad, then `row 40`.
+    6. Tap the `ADC` pad, then the `0`, then `row 42`.
+    7. Tap `row 44`, then a rail's `-` pad.
+    8. Click `Connect` again to go back to idle.
 
     Then run this:
 
     ```jython
-    for pin in [1, 2, 3]:
-        gpio_set_dir(pin, OUTPUT)
+    dac_set(TOP_RAIL, 3.3)
 
-    count = 0
+    gpio_set_dir(1, OUTPUT)
 
     while True:
-        ones = count & 1
-        twos = (count >> 1) & 1
-        fours = (count >> 2) & 1
-        gpio_set(1, ones)
-        gpio_set(2, twos)
-        gpio_set(3, fours)
-        text = str(count) + " = " + str(fours) + str(twos) + str(ones)
+        voltage = adc_get(0)
+        gpio_set(1, voltage < 1.5)
+        text = "light = " + str(round(voltage, 3)) + "V"
         print(text)
         oled_print(text)
-        count = (count + 1) % 8
-        time.sleep(1)
+        time.sleep(0.1)
     ```
 
 === "MicroPython"
 
     ```jython
     nodes_clear()
+    dac_set(TOP_RAIL, 3.3)
+
     connect(GPIO_1, 10)
-    connect(GPIO_2, 15)
-    connect(GPIO_3, 20)
     connect(GND, 12)
-    connect(GND, 17)
-    connect(GND, 22)
+    connect(TOP_RAIL, 40)
+    connect(ADC0, 42)
+    connect(GND, 44)
 
-    for pin in [1, 2, 3]:
-        gpio_set_dir(pin, OUTPUT)
-
-    count = 0
+    gpio_set_dir(1, OUTPUT)
 
     while True:
-        ones = count & 1
-        twos = (count >> 1) & 1
-        fours = (count >> 2) & 1
-        gpio_set(1, ones)
-        gpio_set(2, twos)
-        gpio_set(3, fours)
-        text = str(count) + " = " + str(fours) + str(twos) + str(ones)
+        voltage = adc_get(0)
+        gpio_set(1, voltage < 1.5)
+        text = "light = " + str(round(voltage, 3)) + "V"
         print(text)
         oled_print(text)
-        count = (count + 1) % 8
-        time.sleep(1)
+        time.sleep(0.1)
     ```
 
-The LEDs should count from 0 to 7 in binary, one step a second, with red worth 1, yellow worth 2 and green worth 4.
-
-You can also do this one with no script at all. Once the 3 `GPIO`s are connected (the taps in the `Probe` tab, or run the `MicroPython` script and stop it, the connections stay), the counter in the GPIO menu drives the same pins from the click wheel:
-
-1. With the probe idle, tap `row 10` to highlight it. The OLED should show `GPIO 1 out` and its level, with an `options?` tag.
-
-    ![the OLED showing GPIO 1 out on a row, LOW, with the options? tag](assets/verify/gpio-oled-options-card.png)
-
-2. While the tag is showing, press `Remove` on the probe (or `click` the wheel) and the pin's options open. Turn to `BCD`.
-
-    ![the options for a GPIO, on BCD, with the current count](assets/verify/gpio-oled-options-bcd.png)
-
-3. `Click`. The OLED shows the pins across the top with their levels under them, and the count.
-
-    ![the counter on the OLED counting from 0 to 7, with the 3 rows and the LEDs on them following](assets/projects/project-11-counter.svg)
-
-4. Turn the wheel. Clockwise counts up, and the 3 LEDs follow. `Click` or `hold` to leave.
-
-The first 2 screens are from the [GPIO](05.7-gpio.md#the-counter) page (another pin, another count). The counter is this project's own, with the rows and LEDs under it at each count (`GPIO 1` is the lowest bit). `Click` > `GPIO` > `BCD Counter` > `Count` gets to the same place from the menu. If it counts on some other pins, `GPIO` > `BCD Counter` > `Range` > `Routed` sets it to the ones you just connected.
+The LED should turn on when you cover the photoresistor with your finger. If it never switches, look at what it prints in the light and in the dark and change the 1.5 to something in between.
 
 Go further:
 
-- [The counter](05.7-gpio.md#the-counter) - its `Range` setting, and counting with the logo pads so no menu is open
-- [Status pages](04-oled.md#status-pages) - all ten GPIOs live on the OLED while it counts
-- [Logic Gates 101](08.5-examples.md#logic-gates-101) - something for the counter to drive
-
-## 12. Fade an RGB LED
-
-Parts: a common cathode RGB LED and 3 resistors (330Ω or anything close).
-
-??? note "Don't have these parts?"
-    - 3 separate LEDs do the same job: long legs in `row 3`, `5` and `6`, and all 3 short legs in `row 4`.
-    - The resistors are the same as in project 1: anything from about 100Ω to 1k, or none (then connect the `GPIO`s to `row 3`, `5` and `6`).
-    - A common anode RGB LED (longest leg is `+`) needs `row 4` on the top rail at 3.3V instead of `GND`, and then the levels are upside down: 0 is full brightness.
-
-Physical setup:
-
-1. Put the RGB LED in `row 3`, `4`, `5` and `6`, with its longest leg in `row 4`.
-2. Put the resistors across the middle gap: one from `row 3` to `row 33`, one from `row 5` to `row 35`, and one from `row 6` to `row 36`.
-
-![Where the parts go: the RGB LED in rows 3 to 6, and 3 resistors across the middle gap to rows 33, 35 and 36](assets/projects/project-12.svg)
-
-=== "Probe"
-
-    1. Clear the last project's connections (click `Remove` and tap its rows, or `x` in the terminal).
-    2. Click `Connect` on the probe.
-    3. Tap the `GPIO` pad, then the right side of the `1` (output), then `row 33`.
-    4. Tap the `GPIO` pad, then the right side of the `3` (output), then `row 35`.
-    5. Tap the `GPIO` pad, then the right side of the `5` (output), then `row 36`.
-    6. Tap `row 4`, then a rail's `-` pad.
-    7. Click `Connect` again to go back to idle.
-
-    Then run this:
-
-    ```jython
-    RED = 1      # the GPIO each color is on
-    GREEN = 3
-    BLUE = 5
-
-    pwm(RED, 1000, 1)
-    pwm(GREEN, 1000, 0)
-    pwm(BLUE, 1000, 0)
-
-    try:
-        while True:
-            for fading, rising in [(RED, GREEN), (GREEN, BLUE), (BLUE, RED)]:
-                for level in range(0, 101):
-                    pwm_set_duty_cycle(fading, 1 - level / 100)
-                    pwm_set_duty_cycle(rising, level / 100)
-                    time.sleep(0.02)
-    finally:
-        pwm_stop(RED)
-        pwm_stop(GREEN)
-        pwm_stop(BLUE)
-    ```
-
-=== "MicroPython"
-
-    ```jython
-    RED = 1      # the GPIO each color is on
-    GREEN = 3
-    BLUE = 5
-
-    nodes_clear()
-    connect(GPIO_1, 33)
-    connect(GPIO_3, 35)
-    connect(GPIO_5, 36)
-    connect(GND, 4)
-
-    pwm(RED, 1000, 1)
-    pwm(GREEN, 1000, 0)
-    pwm(BLUE, 1000, 0)
-
-    try:
-        while True:
-            for fading, rising in [(RED, GREEN), (GREEN, BLUE), (BLUE, RED)]:
-                for level in range(0, 101):
-                    pwm_set_duty_cycle(fading, 1 - level / 100)
-                    pwm_set_duty_cycle(rising, level / 100)
-                    time.sleep(0.02)
-    finally:
-        pwm_stop(RED)
-        pwm_stop(GREEN)
-        pwm_stop(BLUE)
-    ```
-
-The LED should drift from red to green to blue and back to red, about 6 seconds a lap. If the colors come out in a different order, your LED has its legs in a different order, so swap the numbers at the top.
-
-Go further:
-
-- [Pins that share a timer](05.7-gpio.md#pins-that-share-a-timer) - why the script uses `GPIO 1`, `3` and `5`
-- [Graphic Overlays](09.5-micropythonAPIreference.md#graphic-overlays) - drawing in color on the breadboard's own LEDs from a script
-- [Utilities](08.5-examples.md#utilities) - `test_neopixel.py` drives a strip of addressable LEDs
+- [Measuring a part](08.6-measuring-a-part.md) - doing this properly: working out what an unknown light sensor is with the ADCs and a DAC
+- [The basics](08.5-examples.md#the-basics) - `voltage_monitor.py` puts an `ADC` reading on the OLED and nothing else
 
 ## 13. Read the Temperature
 
@@ -931,12 +933,12 @@ Parts: a 10k NTC thermistor and a 10k resistor.
 
 ??? note "Don't have these parts?"
     - A thermistor of another value works if you change the numbers at the top of the script: `NOMINAL` is its resistance at 25C, and `FIXED` is the resistor next to it (use one close to `NOMINAL`).
-    - No thermistor: the pot from project 5 on the same rows lets you turn the "temperature" by hand, which at least shows the math working.
+    - No thermistor: the pot from project 9 on the same rows lets you turn the "temperature" by hand, which at least shows the math working.
 
 Physical setup:
 
-1. Take the pot out and put the thermistor between `row 40` and `row 42` (where the photoresistor was in project 6).
-2. Put the 10k resistor between `row 42` and `row 44`.
+1. Take the photoresistor out and put the thermistor in its place, between `row 40` and `row 42`.
+2. Leave the 10k resistor between `row 42` and `row 44`.
 
 ![Where the parts go: the thermistor in rows 40 and 42 and the 10k resistor in rows 42 and 44](assets/projects/project-13.svg)
 

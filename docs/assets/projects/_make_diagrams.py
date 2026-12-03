@@ -249,8 +249,8 @@ def piezo(row, since):
     x, y = cx(row), (cy(*a) + cy(*b)) / 2
     body = ('<circle cx="%s" cy="%s" r="25" fill="#15171a" stroke="#8d939b"/>' % (n(x), n(y))
             + '<circle cx="%s" cy="%s" r="4" fill="#000" stroke="#555a61"/>' % (n(x), n(y))
-            + tag(x + 30, y + 3, "piezo"))
-    return Part("piezo", [a, b], body, since)
+            + tag(x + 30, y + 3, "speaker or piezo"))
+    return Part("speaker or piezo", [a, b], body, since)
 
 
 def rgb_led(row):
@@ -415,21 +415,21 @@ def draw(num, proj, parts):
 # How bright the LED is where PWM decides it (the row's own colour does not show a duty cycle):
 # a list of levels, or of colours for the RGB LED, the seconds one loop takes, and whether it glides.
 _tri = [k / 10 for k in range(11)]
-LED_SHOWS = {3: (_tri + _tri[-2:0:-1], 2.0, True),                                   # the fade: up and back down in 2 s
-             8: None,                                                                 # follows the pot: filled in below
-             12: (["#ff3b30", "#2fe05a", "#3d7bff", "#ff3b30"], 6.0, True)}           # red to green to blue and round again
+LED_SHOWS = {2: (_tri + _tri[-2:0:-1], 2.0, True),                                   # the fade: up and back down in 2 s
+             10: None,                                                                # follows the pot: filled in below
+             7: (["#ff3b30", "#2fe05a", "#3d7bff", "#ff3b30"], 6.0, True)}            # red to green to blue and round again
 
 
 # What the ADC row is drawn at where a part decides it (volts; a list is one loop of a sweep).
 _up = [3.3 * k / 12 for k in range(13)]
-ADC_SHOWS = {5: _up + _up[-2:0:-1], 8: _up + _up[-2:0:-1], 10: _up + _up[-2:0:-1],   # the pot, end to end and back
+ADC_SHOWS = {9: _up + _up[-2:0:-1], 10: _up + _up[-2:0:-1], 11: _up + _up[-2:0:-1],  # the pot, end to end and back
              13: [1.65],                                                              # a 10k thermistor at room temperature
              15: [0.55]}                                                              # a silicon diode's drop
-LED_SHOWS[8] = ([v / 3.3 for v in ADC_SHOWS[8]], SWEEP, True)                        # the LED dims with the same sweep as the knob
+LED_SHOWS[10] = ([v / 3.3 for v in ADC_SHOWS[10]], SWEEP, True)                        # the LED dims with the same sweep as the knob
 
 
 def draw_counter():
-    """project-11-counter.svg: the GPIO menu's counter on the OLED going 0 to 7, a second a count, as the
+    """project-06-counter.svg: the GPIO menu's counter on the OLED going 0 to 7, a second a count, as the
     board drew it, and under it the 3 rows' LEDs and the 3 LEDs on them at the same counts."""
     c = CAPTURES["counter"]
     P, M, DUR = 5, 24, len(c["oled"])                  # OLED pixel pitch, margin, seconds for a lap (1 s a count)
@@ -458,29 +458,29 @@ def draw_counter():
         o.append('<circle cx="%s" cy="%s" r="14" fill="%s" opacity="0">%s</circle>' % (n(gx), n(gy), LED_FILL[colour], fade("opacity", on, DUR, False)))
         o.append(text(x + 26, y0 + 5 * VP + 16, "%s, row %d" % (name, row), "#d6d9de", 11, "middle"))
     o.append("</svg>\n")
-    open(os.path.join(HERE, "project-11-counter.svg"), "w", encoding="utf-8").write("\n".join(o))
+    open(os.path.join(HERE, "project-06-counter.svg"), "w", encoding="utf-8").write("\n".join(o))
 
 
 def main():
     page = read_page()
-    button = lambda: tact(28, 30, since=2)
-    knob = lambda: pot(40, since=5)
-    buzzer = lambda: piezo(25, since=7)
+    button = lambda: tact(28, 30, since=3)
+    knob = lambda: pot(40, since=9)
+    buzzer = lambda: piezo(25, since=8)
     divider = lambda: resistor((42, 4), (44, 0), "10k", "right")
     lights = lambda: led_circuit(10, "red", "red") + led_circuit(15, "yellow", "yellow") + led_circuit(20, "green", "green")
     PROJECTS = {
         1: led_circuit(10),
-        2: led_circuit(10) + [button()],
-        3: led_circuit(10),
-        4: lights(),
-        5: [knob()],
-        6: led_circuit(10) + [photoresistor((40, 1), (42, 1)), divider()],
-        7: [buzzer()],
-        8: led_circuit(10) + [knob()],
-        9: led_circuit(10) + [button()],
-        10: [buzzer(), knob()],
-        11: lights(),
-        12: [rgb_led(3)] + [resistor((r, 4), (r + 30, 0), "330Ω", side) for r, side in ((3, "left"), (5, "none"), (6, "right"))],
+        2: led_circuit(10),
+        3: led_circuit(10) + [button()],
+        4: led_circuit(10) + [button()],
+        5: lights(),
+        6: lights(),
+        7: [rgb_led(3)] + [resistor((r, 4), (r + 30, 0), "330Ω", side) for r, side in ((3, "left"), (5, "none"), (6, "right"))],
+        8: [buzzer()],
+        9: [knob()],
+        10: led_circuit(10) + [knob()],
+        11: [buzzer(), knob()],
+        12: led_circuit(10) + [photoresistor((40, 1), (42, 1)), divider()],
         13: [thermistor((40, 1), (42, 1)), divider()],
         14: [resistor((45, 0), (46, 4), "10k"), capacitor((46, 1), (47, 1))],
         15: [resistor((10, 0), (11, 4), "10k"), diode((11, 0), (12, 4))],
